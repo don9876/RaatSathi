@@ -301,6 +301,7 @@ if (!staff) {
   });
   form.elements.people.oninput = preview;
   preview();
+  import("./voice.js").then(({ setupVoice }) => setupVoice(form));
   let hosted = false;
   $("hint").onclick = () => suggest(hosted);
   fetch("/api/options")

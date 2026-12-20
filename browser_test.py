@@ -23,6 +23,12 @@ def check():
             return p
 
         user = page("")
+        user.add_init_script("""
+            window.SpeechRecognition = class {
+              start() { window.rec = this; }
+              abort() { this.onend(); }
+            };
+        """)
         expect(user.locator("#matches")).to_contain_text("8 matching desks")
         user.fill("[name=people]", "8")
         user.check("[name=step]")
@@ -71,9 +77,21 @@ def check():
         expect(directory.locator("#count")).to_contain_text("0 results")
         print("Directory lookup and history OK")
         user.click("#request > details summary")
-        expect(user.locator("#request > details button")).to_have_count(1)
+        expect(user.locator("#request > details #hint")).to_have_count(1)
         expect(user.locator("#privacy")).to_be_hidden()
-        user.fill("#phrase", "SKK chaar log family")
+        user.click("#mic")
+        assert user.evaluate("rec.lang") == "hi-IN"
+        user.evaluate("rec.onresult({results:[[{transcript:'सराय काले खां परिवार ४'}]]})")
+        expect(user.locator("#phrase")).to_have_value("सराय काले खां परिवार ४")
+        user.select_option("#language", "en-IN")
+        user.click("#mic")
+        assert user.evaluate("rec.lang") == "en-IN"
+        user.evaluate("rec.onerror({error:'not-allowed'})")
+        expect(user.locator("#speech")).to_contain_text("permission")
+        expect(user.locator("#phrase")).to_have_value("सराय काले खां परिवार ४")
+        user.click("#mic")
+        user.click("#mic")
+        expect(user.locator("#hint")).to_be_enabled()
         user.click("#hint")
         expect(user.locator("#feedback")).to_contain_text("Review")
         user.route(

@@ -124,3 +124,7 @@ Consolidated intake into one action in web/index.html and web/site.js. GET /api/
 Three original desks capped families at four and the 30 second timeout exhausted options quickly. Expanded seed.json to nine desks and derived launcher credentials from the seed. Startup inserts missing desks only. engine.matches feeds both the preview and routing. Default expiry is now 300 seconds. A requester can withdraw the current offer and advance in one transaction. A cancelled offer followed by another offer displays as Skipped.
 
 17 API tests passed including migration, eight-person step-free matching, stale and unauthorized skips and empty inventory. Chromium at 390 × 844 passed preview counts, decline, acceptance, expiry, manual advance and cancellation using a 12 second test override. Static directory entries remain separate from simulated inventory.
+
+## Request dictation
+
+Added web/voice.js to the requester only. The browser writes recognized text into the editable description and clears consent. No new API or credentials. All 17 API tests and the Chromium workflow passed. Mock speech events covered Hindi transcription, English locale selection, permission denial, cancellation and continuing to form suggestions. Real-device recognition remains unverified.

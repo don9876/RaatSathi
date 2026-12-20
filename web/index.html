@@ -23,7 +23,18 @@
       <form id="request">
         <h2>Who needs shelter?</h2>
         <details>
-          <summary>Fill from Hindi or English text</summary>
+          <summary>Speak or type your request</summary>
+          <div id="voice" hidden>
+            <div class="row">
+              <select id="language" aria-label="Speech language">
+                <option value="hi-IN">हिन्दी</option>
+                <option value="en-IN">English (India)</option>
+              </select>
+              <button type="button" id="mic" class="secondary">Speak</button>
+            </div>
+            <p>Your browser may send audio to its speech service. Leave out personal details.</p>
+          </div>
+          <p id="speech" role="status"></p>
           <p id="privacy" hidden></p>
           <input
             id="phrase"

@@ -72,7 +72,7 @@ See [TRACE.md](TRACE.md) for test evidence and reproduction. The original concep
 
 Next steps in priority order
 
-1. Smoke-test Strands intake and directory search with the chosen hosted model. Verify Hindi, Hinglish, English and ambiguous prompts. Voice and automated calls remain deferred.
+1. Smoke-test Strands intake and directory search with the chosen hosted model. Verify Hindi, Hinglish, English and ambiguous prompts. Physical microphone testing and automated calls remain pending.
 2. Before a pilot, involve actual operators. Establish live capacity updates, arrivals, releases, withdrawal after confirmation and escalation. Add authenticated staff, secure transport, retention controls, rate limits, accessibility review and a privacy assessment. No real-time government inventory is assumed.
 3. For larger deployments replace the one-worker timer and SQLite with durable scheduled work and transactional storage. Validate concurrency again.
 
@@ -107,8 +107,14 @@ The hosted adapters have been exercised with simulated transport responses. Actu
 
 For Groq, copy `.env.example` to `.env` if starting fresh. Add your private `GROQ_API_KEY`, verify the sample model is available on your account and restart with `python run.py`. For an existing configuration set `AGENT_PROVIDER=groq`, `AGENT_INTAKE_ENABLED=1` and a tool-capable `MODEL_ID`. Set `AGENT_INTAKE_ENABLED=0` for keyword-only intake while keeping hosted directory search.
 
-Expand **Fill from Hindi or English text**. The provider notice appears when hosted suggestions are active. **Suggest details** sends the description only on click. Without configuration the same button uses keyword matching. On hosted failure the browser retries once using the keyword parser. No local model runs. Use fictional descriptions and omit personal details.
+Expand **Speak or type your request**. The provider notice appears when hosted suggestions are active. **Suggest details** sends the description only on click. Without configuration the same button uses keyword matching. On hosted failure the browser retries once using the keyword parser. No local model runs. Use fictional descriptions and omit personal details.
 
 Try “Sarai Kale Khan mein chaar logon ki family” and review the proposed area, four people and family group. Then try “SKK family” and verify that the form asks for the group size. The tool accepts the two demo areas, groups of one to eight, and the family or individual group type. Review every field and set accessibility and consent yourself. Sending the request is a separate form action.
 
 API callers can set `"hosted": true` when posting to `/api/draft`. The response fields come from the validated Strands tool. If a provider times out or fails, use the offline helper or complete the form directly.
+
+## Voice input
+
+On a supported browser over HTTPS or localhost, expand **Speak or type your request**, select Hindi or English (India), tap **Speak** and allow microphone access. Try “सराय काले खां में चार लोगों का परिवार”. Review the transcript and tap **Suggest details**. Verify every field before consenting and sending. Cancel stops dictation. Typing remains available without microphone permission.
+
+web/voice.js uses browser speech recognition. The browser may use a remote speech service and require internet. RaatSaathi receives no audio. Only the reviewed text goes through the existing draft flow when requested. This feature does not read replies aloud or make calls.
