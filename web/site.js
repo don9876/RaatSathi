@@ -442,7 +442,7 @@ function detail(id) {
   const r = byId[id],
     modal = $("modal");
   const dest = origin && r.point?.join(",");
-  modal.innerHTML = `<div class="row"><span class="badge">DUSIB · NS ${id}</span><button id="close" style="margin-left:auto">×</button></div><h2>${esc(r.label)}</h2><b>${t("Listed capacity", "कुल क्षमता")} · ${r.capacity}</b><p>${t("Reported overnight occupancy", "रात में दर्ज उपस्थिति")}</p>${catalog.dates.map((d, i) => `<div class="event">${d}<b>${r.night[i] ?? "—"}</b></div>`).join("")}<p><a target="_blank" rel="noopener" href="https://delhishelterboard.in/occupancy-report/ns-detail.php?nsid=${id}">DUSIB ↗</a></p><p>${t("Confirm access and availability on 14461 before travel.", "यात्रा से पहले 14461 पर पुष्टि करें।")}</p>${dest ? `<div class="row"><button id="walk">${t("Walking route", "पैदल मार्ग")}</button><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${origin.join(",")}&destination=${dest}&travelmode=walking">Google Maps ↗</a></div>` : "<p>" + (r.point ? t("Choose a starting location for directions.", "मार्ग के लिए पहले स्थान चुनें।") : distance(r)) + "</p>"}${!active && matches.some((x) => x.id === id && x.eligible) ? '<button class="primary" id="pick">' + t("Choose this shelter", "यह आश्रय चुनें") + "</button>" : ""}`;
+  modal.innerHTML = `<div class="row"><span class="badge">DUSIB · NS ${id}</span><button id="close" style="margin-left:auto">×</button></div><h2>${esc(r.label)}</h2><b>${t("Listed capacity", "कुल क्षमता")} · ${r.capacity}</b><p>${t("Reported overnight occupancy", "रात में दर्ज उपस्थिति")}</p>${catalog.dates.map((d, i) => `<div class="event">${d}<b>${r.night[i] ?? "—"}</b></div>`).join("")}<p><a target="_blank" rel="noopener" href="https://delhishelterboard.in/occupancy-report/ns-detail.php?nsid=${id}">DUSIB ↗</a></p>${dest ? `<div class="row"><button id="walk">${t("Walking route", "पैदल मार्ग")}</button><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${origin.join(",")}&destination=${dest}&travelmode=walking">Google Maps ↗</a></div>` : "<p>" + (r.point ? t("Choose a starting location for directions.", "मार्ग के लिए पहले स्थान चुनें।") : distance(r)) + "</p>"}${!active && matches.some((x) => x.id === id && x.eligible) ? '<button class="primary" id="pick">' + t("Choose this shelter", "यह आश्रय चुनें") + "</button>" : ""}`;
   modal.showModal();
   $("close").onclick = () => modal.close();
   if ($("pick"))
@@ -516,7 +516,7 @@ function renderStatus(d) {
     pending: t("Waiting", "प्रतीक्षा"),
   };
   $("status").innerHTML =
-    `<div class="kicker">${describe(d)}</div><h2>${title[d.state]}</h2>${o ? "<p>NS " + o.shelter_id + " · " + esc(o.label) + "</p>" : ""}${waiting ? `<strong>${clock(o.expires_at, d.server_time)}</strong>${next ? `<p>${t("Next", "अगला")} · ${esc(next.label)}</p><button class="primary" data-next="${o.offer_id}">${t("Try next now", "अगला चुनें")}</button>` : ""}<button id="cancel">${t("Cancel request", "रद्द करें")}</button>` : `<p>${t("Call 14461 to confirm real availability before travel.", "यात्रा से पहले 14461 पर पुष्टि करें।")}</p><button id="reset">${t("New request", "नया अनुरोध")}</button>`}${o ? ` <button data-info="${o.shelter_id}">${t("View details", "विवरण")}</button>` : ""}${d.history.map((h) => `<div class="event">NS ${h.shelter_id}<b>${h === o && d.state === "cancelled" ? title.cancelled : labels[h.outcome]}</b>${new Date(h.decided_at || h.created_at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}</div>`).join("")}`;
+    `<div class="kicker">${describe(d)}</div><h2>${title[d.state]}</h2>${o ? "<p>NS " + o.shelter_id + " · " + esc(o.label) + "</p>" : ""}${waiting ? `<strong>${clock(o.expires_at, d.server_time)}</strong>${next ? `<p>${t("Next", "अगला")} · ${esc(next.label)}</p><button class="primary" data-next="${o.offer_id}">${t("Try next now", "अगला चुनें")}</button>` : ""}<button id="cancel">${t("Cancel request", "रद्द करें")}</button>` : `<p><a href="tel:14461">${t("Check availability", "उपलब्धता जाँचें")} · 14461</a></p><button id="reset">${t("New request", "नया अनुरोध")}</button>`}${o ? ` <button data-info="${o.shelter_id}">${t("View details", "विवरण")}</button>` : ""}${d.history.map((h) => `<div class="event">NS ${h.shelter_id}<b>${h === o && d.state === "cancelled" ? title.cancelled : labels[h.outcome]}</b>${new Date(h.decided_at || h.created_at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}</div>`).join("")}`;
   $("status").insertAdjacentHTML(
     "beforeend",
     '<button class="link" id="speakState">' +
@@ -592,11 +592,6 @@ function speak(text) {
 function guide() {
   const form = $("search");
   put("assistantTitle", "Ask Saathi", "साथी से पूछें");
-  put(
-    "privacy",
-    opt.intake_enabled ? "Online chat · Omit personal details" : "Keyword mode",
-    opt.intake_enabled ? "ऑनलाइन सेवा · निजी जानकारी न दें।" : "शब्द मिलान",
-  );
   put("clear", "Start over", "फिर से शुरू करें");
   put("listen", "Read aloud", "सुनें");
   $("phrase").placeholder = t("Your message…", "अपनी ज़रूरत बताएं…");
@@ -774,11 +769,6 @@ async function requester() {
     directory ? "Shelter directory" : "Find shelter tonight",
     directory ? "आश्रय सूची" : "आज रात के लिए आश्रय",
   );
-  put(
-    "scope",
-    "Simulated availability · No reservations",
-    "काल्पनिक उपलब्धता · बुकिंग नहीं होती",
-  );
   put("areaTitle", "Starting landmark", "प्रस्थान स्थान");
   put("pin", "＋ Set start on map", "＋ नक्शे पर चुनें");
   put("typeTitle", "Who needs shelter?", "आश्रय किसे चाहिए?");
@@ -853,7 +843,7 @@ async function requester() {
     if (opt.agent_enabled) {
       $("directorySearch").hidden = false;
       put("natural", "Search by description", "विवरण खोजें");
-      put("queryStatus", "Omit personal details", "निजी जानकारी न दें।");
+
       $("natural").onclick = async () => {
         const text = $("filter").value.trim();
         if (!text) return $("filter").focus();
@@ -867,7 +857,6 @@ async function requester() {
           limit = 8;
           cards();
           if (origin) draw(true);
-          put("queryStatus", "Listed capacity only", "केवल दर्ज क्षमता");
         } catch {
           warn(t("Use the name or code filter", "नाम या कोड से खोजें"));
         } finally {

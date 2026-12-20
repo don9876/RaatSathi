@@ -157,3 +157,7 @@ Map regression check found a stale list before rendering. The app now filters ca
 ## Short intake
 
 Removed step-free and group consent fields from both entry paths. Chat needs a landmark and headcount only. A single person maps to individual, larger groups to family. Results stop at review until Send request. Existing SQLite databases rename consent_at to submitted_at. The legacy step_free flag is unused in matching and new requests write zero. 28 API tests passed including existing history migration and complete English and Hindi turns. Chromium passed manual submission, chat review without checkboxes, route preview, desk actions, and synthetic audio.
+
+## UI copy cleanup
+
+Removed standing notices in both languages from the header, chat, directory and details. The request status offers a direct availability check by phone. Operational limits remain in README.md. All 28 API tests and the browser flow passed.

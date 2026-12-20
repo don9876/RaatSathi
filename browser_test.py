@@ -29,6 +29,7 @@ def check():
             p.goto("http://127.0.0.1:8177/" + path)
             p.wait_for_selector("#app:not([hidden]),#desk:not([hidden])")
             assert p.evaluate("document.body.scrollWidth<=innerWidth")
+            expect(p.locator("#scope, #privacy, #queryStatus")).to_have_count(0)
             return p
 
         p = page()

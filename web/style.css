@@ -149,7 +149,6 @@ h3 {
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-#scope,
 #legend,
 p,
 footer,
@@ -157,10 +156,6 @@ footer,
 #pinNote {
   color: var(--dim);
   font-size: 13px;
-}
-#scope {
-  max-width: 310px;
-  text-align: right;
 }
 .layout {
   display: grid;
@@ -521,12 +516,6 @@ footer span {
   .heading {
     display: block;
     margin: 20px 0 14px;
-  }
-  #scope {
-    display: block;
-    text-align: left;
-    margin-top: 6px;
-    max-width: none;
   }
   .panel,
   #assistant {
