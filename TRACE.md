@@ -1,0 +1,69 @@
+# Implementation and test record
+
+20 December 2026 • Python 3.12.14 • Linux • local simulation
+
+## Changes in order
+
+1. Started from main at 3fbe634. Seeded isolated SQLite and tested A decline → B acceptance. Called the actual Cedar engine to verify allow for the assigned desk and deny for another desk.
+2. Commit 1c529e6 added the HTTP workflow. Five tests passed. The initial sandboxed client stalled. Rerunning outside the restricted sandbox succeeded.
+3. Commit 70eb621 added the launcher and two views. A three-tab Chromium test confirmed that a page reload preserves the case. The first screenshot showed a timestamp jammed against a status label. Limited the mobile line-break rule to the heading.
+4. Commit bbb33ce added keyword drafts and the layout fix. Six tests passed. Expanded the browser test to check prefill changes and real expiry. Reran both suites after formatting.
+
+## Reproduce
+
+Run from an activated environment with requirements installed. Test databases are temporary and separate from demo.db.
+
+```sh
+python -m pytest -q
+python -m pip install playwright==1.66.1
+python -m playwright install chromium
+python browser_test.py
+```
+
+The browser test prefers a system chromium executable. It needs port 8177, starts its own server, visits only local pages and refreshes demo-screen.png. The tested runner uses Chromium without its internal sandbox for this isolated smoke test. Do not browse external sites with these test settings.
+
+| Check | Observed |
+|---|---|
+| test_retry | Idempotent replay, modified-body conflict, cross-desk denial, A decline, B acceptance and stale response rejection |
+| test_cancel | Step-free bypass of A, repeat cancellation and stale B acceptance rejected |
+| test_timeout | Injected time jump, two sweeps, exactly one successor |
+| test_race | Concurrent decisions for A, one 200 and one 409. A stayed at zero with one offer at B. |
+| test_inputs | Missing key denied, five-person case exhausted, malformed submissions rejected |
+| test_draft | Hindi and Hinglish, ambiguous fields omitted, no dispatch |
+| Chromium, 390 × 844 | Two draft changes, three tabs, reload, fallback and acceptance. Second request timed out with no remaining suitable desk. |
+
+Starlette warns that its httpx TestClient adapter is deprecated. Recheck httpx2 compatibility before upgrading. The raw final run follows. IDs refer to synthetic test data only.
+
+```text
+......                                                                   [100%]
+=============================== warnings summary ===============================
+../.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /workspace/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+6 passed, 1 warning in 0.82s
+INFO:     Started server process [5779]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8177 (Press CTRL+C to quit)
+INFO:     Cedar Decide A -> A allowed=True
+INFO:     offer 242840 desk A declined
+INFO:     Cedar Decide B -> B allowed=True
+INFO:     offer 909013 desk B accepted
+INFO:     offer 43bc2a desk A expired
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [5779]
+Space confirmed
+
+Sarai Kale Khan · family · 4 people
+
+Park Desk · declined
+3:49:11 pm IST
+East Desk · accepted
+3:49:12 pm IST
+New request
+Automatic expiry OK
+```

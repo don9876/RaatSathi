@@ -1,6 +1,9 @@
 """Local launcher. Each start generates temporary desk credentials."""
 
-import os, secrets, uvicorn
+import os
+import secrets
+
+import uvicorn
 
 if __name__ == "__main__":
     for s in "ABC":

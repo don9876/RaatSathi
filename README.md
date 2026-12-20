@@ -1,1 +1,77 @@
-# AWS-Hackathon
+# RaatSaathi · Delhi winter shelter demo
+
+A helper submits one request for a group. Each eligible desk gets a chance to confirm room for the entire group. The simulation uses fictional desks, stock and distances. It sends nothing to DUSIB. Never use it to direct someone to a real shelter or enter sensitive information.
+
+## Run locally
+
+Use Python 3.12 and a modern browser. From the project directory on macOS or Linux run
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python run.py
+```
+
+On Windows use `py -3.12 -m venv .venv` and `.venv\Scripts\activate` before the last two commands. Initial dependency installation requires internet. The demo runs offline with no AWS keys, account, model or build step. Use one server process. Keep the terminal private because it prints the three temporary desk keys.
+
+## Show the flow in two minutes
+
+1. Start with fresh stock. Open [the requester](http://127.0.0.1:8000/) and two separate [caretaker tabs](http://127.0.0.1:8000/desk). Paste the launcher's A key into one desk and B into the other. An already open desk needs its new key after restart.
+2. In the requester tab expand the text helper, type **SKK chaar log family**, then click Suggest details. Check the fields. Leave step-free unchecked and check consent for the fictional group. Click Send request.
+3. Point out that Market Desk is closer but only serves individuals. Decline at Park Desk within 30 seconds. Watch the original tab switch to East Desk. Accept there. Show the timestamp and zero remaining spaces at East Desk. The terminal shows Cedar authorizing each decision.
+4. Send a second identical request without answering. Park expires and East no longer fits. Show the exhausted result. For a live recording set OFFER_TTL_SECONDS to 12 before starting. The server polls for expired offers once a second. Tabs refresh every two seconds.
+5. Show the wrong-desk denial with `python -m pytest -q -s --log-cli-level=INFO -k test_retry`. Never film the keys. Explain that manual caretaker decisions and database updates are separate from Cedar's authorization.
+
+![Mobile confirmation after a decline](demo-screen.png)
+
+Stock persists in demo.db across restarts. Stop with Ctrl+C, then use a new file for a clean run, for example `DB_PATH=take2.db python run.py` on Linux or macOS. PORT changes the local port. DESK_KEY_A, DESK_KEY_B and DESK_KEY_C optionally override generated tokens with distinct secrets of at least eight characters. Settings come from process environment variables. Keep them out of Git.
+
+## Implementation map
+
+| File | Interface and responsibility |
+|---|---|
+| run.py | Localhost-only launcher and temporary token setup |
+| web/index.html, web/style.css | Responsive page for GET / and /desk |
+| web/site.js | Form review, status timeline, private per-tab keys, retry, desk decisions and polling |
+| main.py | FastAPI application, validators, startup, expiry timer, all HTTP routes |
+| intake.py | Offline keyword matching for area, counts 1–8 and group type. No external inference. |
+| engine.py | SQLite transaction boundaries, ranking, fallback, deadlines, policy calls and transition logs |
+| desk.cedar | AWS-originated [Cedar](https://docs.cedarpolicy.com/) checks that a caretaker owns the target shelter. [cedarpy](https://pypi.org/project/cedarpy/) is a third-party Python binding to the Rust engine. |
+| schema.sql, seed.json | Constraints and fictional fixtures based around two Delhi landmarks |
+| test_flow.py, browser_test.py | Isolated API and headless mobile browser checks |
+| openapi.json | Generated request schemas. Interactive view at http://127.0.0.1:8000/docs with internet for Swagger assets. |
+
+## API and state
+
+| Operation | Handler | Behaviour |
+|---|---|---|
+| GET /api/options | options | Area aliases, model flag and timing |
+| POST /api/draft | draft | Text to suggested fields only. Review every value. |
+| POST /api/requests | create | Body below. First create returns 201, same key and body replay returns 200. Changed payload returns 409. |
+| GET /api/requests/current | current | State, group fields, server time and chronological offer history |
+| POST /api/requests/current/cancel | cancel | Idempotently cancel a waiting case. Other closed cases return 409. |
+| GET /api/desk | inbox | Desk label, available count, pending cards and expiry |
+| POST /api/offers/{oid}/decision | act | Body {"decision":"accept"} or {"decision":"decline"}. Returns outcome and remaining stock. |
+
+Example create body
+
+```json
+{"area":"SKK","group":"family","people":4,"step_free":false,"consent":true}
+```
+
+Request routes require X-Request-Key, a fresh private UUID v4 per case, hashed in storage. Keep it on retries. Closing the tab loses the status credential. Desk and decision routes use X-Desk-Key. Invalid credentials return 401, wrong desk 403, stale offer 409 and invalid fields 422. A draft accepts only text for processing and never submits a case.
+
+Each write acquires BEGIN IMMEDIATE. Rank eligible untried desks by fixture distance and ID. Pending consumes no capacity. Expiry, decline or insufficient space triggers a new offer within the same transaction. A partial unique index prevents multiple pending or accepted destinations. Acceptance conditionally decrements places and reroutes other pending groups that no longer fit. Confirmed, cancelled and exhausted cases are terminal. Restart sweeps overdue offers. All stored timestamps are UTC.
+
+## Handoff and limits
+
+See [TRACE.md](TRACE.md) for test evidence and reproduction. The original concept was narrowed to local human approvals. The interface is English. Hindi and Romanised input support covers selected words only. The helper can misread informal numbers. Always review size, location, accessibility and consent.
+
+Next steps in priority order
+
+1. Add optional Strands intake with validated tool outputs and questions for ambiguous fields. Keep direct form access and the existing Cedar policy. No LLM, voice, automated phone calls or authenticated AWS services are implemented.
+2. Before a pilot, involve actual operators. Establish live capacity updates, arrivals, releases, withdrawal after confirmation and escalation. Add authenticated staff, secure transport, retention controls, rate limits, accessibility review and a privacy assessment. No real-time government inventory is assumed.
+3. For larger deployments replace the one-worker timer and SQLite with durable scheduled work and transactional storage. Validate concurrency again.
+
+The [Delhi shelter directory](https://delhishelterboard.in/main/?page_id=3346) is the source of the Delhi control room number. Do not call it for testing. The [event rules](https://www.wemakedevs.org/aws/winter/rules) require a public repository and disclosure of AI tools. Development assistance used OpenAI Codex. No public release is performed here.

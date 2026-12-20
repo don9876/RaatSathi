@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+
 from engine import SEED
 
 

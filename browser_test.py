@@ -1,7 +1,13 @@
 """Run separately with Playwright and a Chromium binary."""
 
-import os, sys, subprocess, tempfile, time, shutil
-from playwright.sync_api import sync_playwright, expect
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+from playwright.sync_api import expect, sync_playwright
 
 
 def check():
@@ -17,6 +23,15 @@ def check():
             return p
 
         user = page("")
+        user.click("summary")
+        user.fill("#phrase", "Anand Vihar, teen log, family")
+        user.click("#hint")
+        expect(user.locator("[name=people]")).to_have_value("3")
+        expect(user.locator("[name=area]")).to_have_value("AV")
+        user.fill("#phrase", "SKK chaar log family")
+        user.click("#hint")
+        expect(user.locator("[name=people]")).to_have_value("4")
+        user.click("summary")
 
         def desk(s):
             d = page("desk")
@@ -35,7 +50,13 @@ def check():
         expect(user.locator("#panel")).to_contain_text("Space confirmed")
         expect(b.locator("#panel")).to_contain_text("0 available")
         print(user.locator("#panel").inner_text())
-        user.screenshot(path="../demo-screen.png")
+        user.screenshot(path="demo-screen.png")
+        user.get_by_text("New request", exact=True).click()
+        user.check("[name=consent]")
+        user.click("#request button[type=submit]")
+        expect(user.locator("#panel")).to_contain_text("expired", timeout=38000)
+        expect(user.locator("#panel")).to_contain_text("No shelter confirmed")
+        print("Automatic expiry OK")
         browser.close()
 
 
@@ -43,6 +64,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as t:
         env = dict(
             os.environ,
+            OFFER_TTL_SECONDS="12",
             DB_PATH=t + "/t.db",
             PORT="8177",
             **{"DESK_KEY_" + s: "fixture-" + s for s in "ABC"},
