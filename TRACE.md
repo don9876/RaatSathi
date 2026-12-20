@@ -118,3 +118,9 @@ Consolidated intake into one action in web/index.html and web/site.js. GET /api/
 - pytest -q passed 15 tests.
 - python browser_test.py passed at 390 × 844. Checked keyword mode, simulated hosted suggestions, missing people and cleared consent, simulated HTTP 503 fallback, directory search and reset, Park decline, East acceptance and subsequent expiry. Refreshed demo-screen.png.
 - Live Groq inference still needs a key and a supported model. Follow README before recording.
+
+## Capacity and response window
+
+Three original desks capped families at four and the 30 second timeout exhausted options quickly. Expanded seed.json to nine desks and derived launcher credentials from the seed. Startup inserts missing desks only. engine.matches feeds both the preview and routing. Default expiry is now 300 seconds. A requester can withdraw the current offer and advance in one transaction. A cancelled offer followed by another offer displays as Skipped.
+
+17 API tests passed including migration, eight-person step-free matching, stale and unauthorized skips and empty inventory. Chromium at 390 × 844 passed preview counts, decline, acceptance, expiry, manual advance and cancellation using a 12 second test override. Static directory entries remain separate from simulated inventory.

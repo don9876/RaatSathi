@@ -7,6 +7,12 @@
   "shelters": [
     {"id":"A","label":"Park Desk","family_ok":true,"individual_ok":true,"step_free":false,"available":4,"skk_km":0.6,"av_km":7.0},
     {"id":"B","label":"East Desk","family_ok":true,"individual_ok":true,"step_free":true,"available":4,"skk_km":1.5,"av_km":3.0},
-    {"id":"C","label":"Market Desk","family_ok":false,"individual_ok":true,"step_free":true,"available":2,"skk_km":0.3,"av_km":0.8}
+    {"id":"C","label":"Market Desk","family_ok":false,"individual_ok":true,"step_free":true,"available":2,"skk_km":0.3,"av_km":0.8},
+    {"id":"D","label":"Canal Desk","family_ok":true,"individual_ok":true,"step_free":true,"available":12,"skk_km":4,"av_km":2},
+    {"id":"E","label":"Garden Desk","family_ok":true,"individual_ok":true,"step_free":true,"available":10,"skk_km":3,"av_km":5},
+    {"id":"F","label":"Bridge Desk","family_ok":true,"individual_ok":true,"step_free":true,"available":16,"skk_km":6,"av_km":1},
+    {"id":"G","label":"Metro Desk","family_ok":true,"individual_ok":true,"step_free":false,"available":8,"skk_km":5,"av_km":4},
+    {"id":"H","label":"Lake Desk","family_ok":true,"individual_ok":true,"step_free":true,"available":14,"skk_km":7,"av_km":6},
+    {"id":"I","label":"Courtyard Desk","family_ok":true,"individual_ok":true,"step_free":true,"available":10,"skk_km":8,"av_km":7}
   ]
 }

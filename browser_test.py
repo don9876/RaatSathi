@@ -23,6 +23,11 @@ def check():
             return p
 
         user = page("")
+        expect(user.locator("#matches")).to_contain_text("8 matching desks")
+        user.fill("[name=people]", "8")
+        user.check("[name=step]")
+        expect(user.locator("#matches")).to_contain_text("5 matching desks")
+        user.reload()
         directory = page("directory")
         expect(directory.locator("#ask")).to_be_hidden()
         directory.wait_for_load_state("networkidle")
@@ -65,8 +70,8 @@ def check():
         directory.fill("#search", "nonexistent locality")
         expect(directory.locator("#count")).to_contain_text("0 results")
         print("Directory lookup and history OK")
-        user.click("summary")
-        expect(user.locator("#request details button")).to_have_count(1)
+        user.click("#request > details summary")
+        expect(user.locator("#request > details button")).to_have_count(1)
         expect(user.locator("#privacy")).to_be_hidden()
         user.fill("#phrase", "SKK chaar log family")
         user.click("#hint")
@@ -89,7 +94,7 @@ def check():
 
         user.route("**/api/draft", simulate_intake)
         user.reload()
-        user.click("summary")
+        user.click("#request > details summary")
         user.fill("#phrase", "SKK family")
         user.check("[name=consent]")
         expect(user.locator("#privacy")).to_contain_text("Groq")
@@ -108,7 +113,7 @@ def check():
         user.fill("#phrase", "SKK chaar log family")
         user.click("#hint")
         expect(user.locator("[name=people]")).to_have_value("4")
-        user.click("summary")
+        user.click("#request > details summary")
 
         def desk(s):
             d = page("desk")
@@ -132,7 +137,12 @@ def check():
         user.check("[name=consent]")
         user.click("#request button[type=submit]")
         expect(user.locator("#panel")).to_contain_text("expired", timeout=38000)
-        expect(user.locator("#panel")).to_contain_text("No shelter confirmed")
+        expect(user.locator("#panel")).to_contain_text("Garden Desk")
+        user.click("button[value=next]")
+        expect(user.locator(".active b")).to_have_text("Canal Desk")
+        expect(user.locator("#panel")).to_contain_text("Skipped")
+        user.click("button[value=cancel]")
+        expect(user.locator("#panel")).to_contain_text("Request cancelled")
         print("Automatic expiry OK")
         browser.close()
 

@@ -12,6 +12,9 @@ const time = (t) =>
   " IST";
 const left = (d, end) =>
   Math.max(0, Math.ceil((Date.parse(end) - Date.parse(d.server_time)) / 1000));
+function duration(seconds) {
+  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
 function summary(n) {
   return (
     area[n.area] +
@@ -37,8 +40,8 @@ function render(d) {
             '<div class="card"><b>' +
             summary(o) +
             "</b><p>Respond within " +
-            left(d, o.expires_at) +
-            's</p><div class="row"><button data-id="' +
+            duration(left(d, o.expires_at)) +
+            '</p><div class="row"><button data-id="' +
             o.offer_id +
             '" value="accept">Accept</button><button class="secondary" data-id="' +
             o.offer_id +
@@ -48,39 +51,48 @@ function render(d) {
       '<button class="secondary" value="reset">Switch desk</button>'
     );
   }
-  const titles = {
-    confirmed: "Request accepted",
-    waiting: "Waiting for a reply",
-    cancelled: "Request cancelled",
-    exhausted: "No shelter confirmed",
-  };
   const waiting = d.state === "waiting";
+  const current = d.history.at(-1);
+  const next = d.upcoming[0];
+  const title = {
+    confirmed: "Request accepted",
+    cancelled: "Request cancelled",
+    exhausted: d.history.length
+      ? "No desk accepted yet"
+      : "No space for this group",
+    waiting: "Waiting for a reply",
+  }[d.state];
+  const past = d.history.filter((o) => o.outcome !== "pending");
+  const labels = {
+    expired: "No reply · expired",
+    declined: "Declined",
+    unavailable: "Filled up",
+    accepted: "Accepted",
+  };
   return (
-    "<h2>" +
-    titles[d.state] +
-    "</h2><p>" +
-    summary(d) +
-    "</p>" +
-    d.history
-      .map(
-        (o) =>
-          '<div class="card"><b>' +
-          o.label +
-          "</b> · <strong>" +
-          o.outcome +
-          "</strong><br>" +
-          (o.decided_at
-            ? time(o.decided_at)
-            : "Trying for " + left(d, o.expires_at) + "s") +
-          "</div>",
-      )
-      .join("") +
-    (d.state === "exhausted"
-      ? "<p>All suitable desks have been tried.</p>"
-      : "") +
+    `<h2>${title}</h2><p>${summary(d)}</p>` +
     (waiting
-      ? '<button class="secondary" value="cancel">Cancel request</button>'
-      : '<button value="reset">New request</button>')
+      ? `<div class="active">
+       <div class="line"><b>${current.label}</b><strong>${duration(left(d, current.expires_at))}</strong></div>
+       <progress max="${Date.parse(current.expires_at) - Date.parse(current.created_at)}" value="${left(d, current.expires_at) * 1000}" aria-label="Time left"></progress>
+       ${next ? `Next · ${next.label} if there’s no reply` : "Last matching desk"}
+       </div>
+       ${next ? `<button value="next" data-id="${current.offer_id}">Move to ${next.label} →</button>` : ""}
+       <button class="secondary" value="cancel">Cancel request</button>`
+      : "") +
+    (past.length
+      ? `<h3>Request history</h3>` +
+        past
+          .map(
+            (o) =>
+              `<div class="event"><div class="line"><b>${o.label}</b>${labels[o.outcome] || (o === current ? "Cancelled" : "Skipped")}</div>${time(o.decided_at)}</div>`,
+          )
+          .join("")
+      : "") +
+    (d.state === "exhausted"
+      ? `<p>${past.length ? "No more matching desks remain." : "No desk currently fits your group and access needs."} Call 14461 for assistance.</p><a class="directory" href="/directory">Browse Delhi shelters →</a>`
+      : "") +
+    (waiting ? "" : '<button value="reset">New request</button>')
   );
 }
 async function send(path, body) {
@@ -115,6 +127,7 @@ function reset() {
     form.elements.people.disabled = false;
     $("feedback").textContent = "";
     form.querySelector("details").open = false;
+    preview();
   }
 }
 async function refresh(action, id) {
@@ -124,7 +137,8 @@ async function refresh(action, id) {
   let again = true;
   try {
     if (action === "cancel") await send("requests/current/cancel", {});
-    if (id) await send("offers/" + id + "/decision", { decision: action });
+    if (action === "next") await send("requests/current/next/" + id, {});
+    else if (id) await send("offers/" + id + "/decision", { decision: action });
     let d;
     if (!staff && sessionStorage.pending) {
       d = await send("requests", JSON.parse(sessionStorage.pending));
@@ -185,7 +199,10 @@ form.hidden = !!sessionStorage[slot];
 if (form.hidden) refresh();
 async function suggest(hosted) {
   const text = $("phrase").value.trim();
-  if (!text) { $("phrase").focus(); return; }
+  if (!text) {
+    $("phrase").focus();
+    return;
+  }
   const msg = $("feedback");
   $("hint").disabled = true;
   msg.textContent = "Checking your description…";
@@ -200,7 +217,9 @@ async function suggest(hosted) {
     return r.json();
   }
   try {
-    const { fields } = await (hosted ? draft(true).catch(() => draft(false)) : draft(false));
+    const { fields } = await (hosted
+      ? draft(true).catch(() => draft(false))
+      : draft(false));
     if (form.hidden || $("phrase").value.trim() !== text) {
       msg.textContent = "";
       return;
@@ -214,6 +233,7 @@ async function suggest(hosted) {
     f.people.value = fields.people || "";
     if (fields.group === "individual" && fields.people === 1)
       f.group.onchange();
+    preview();
     const questions = [
       !fields.area && "Which landmark is nearest?",
       !fields.group && "Is this for a family or one individual?",
@@ -229,14 +249,66 @@ async function suggest(hosted) {
   }
 }
 
+let version = 0;
+async function preview() {
+  const seq = ++version,
+    f = form.elements,
+    box = $("matches");
+  box.replaceChildren();
+  if (
+    !f.area.value ||
+    !f.group.value ||
+    !f.people.value ||
+    !f.people.validity.valid
+  )
+    return;
+  try {
+    const response = await fetch("/api/matches", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        area: f.area.value,
+        group: f.group.value,
+        people: +f.people.value,
+        step_free: f.step.checked,
+        consent: false,
+      }),
+    });
+    if (!response.ok) return;
+    const rows = await response.json();
+    if (seq !== version) return;
+    if (!rows.length) {
+      box.textContent =
+        "No matching space right now. Call 14461 for assistance.";
+      return;
+    }
+    box.innerHTML =
+      `<details><summary>${rows.length} matching ${rows.length === 1 ? "desk" : "desks"} · ${rows[0].label} first</summary>` +
+      rows
+        .map(
+          (r) =>
+            `<div class="line"><b>${r.label}</b>${r.km} km · ${r.available} places</div>`,
+        )
+        .join("") +
+      "</details>";
+  } catch {
+    /* Matching still runs on submission. */
+  }
+}
 if (!staff) {
+  form.addEventListener("change", (e) => {
+    if (["area", "group", "people", "step"].includes(e.target.name)) preview();
+  });
+  form.elements.people.oninput = preview;
+  preview();
   let hosted = false;
   $("hint").onclick = () => suggest(hosted);
   fetch("/api/options")
     .then((res) => res.json())
     .then(({ intake_enabled, provider }) => {
       if (!intake_enabled || $("phrase").value) return;
-      $("privacy").textContent = (provider === "groq" ? "Groq" : "Amazon Bedrock") +
+      $("privacy").textContent =
+        (provider === "groq" ? "Groq" : "Amazon Bedrock") +
         " processes your description. Leave out names and phone numbers.";
       $("privacy").hidden = false;
       hosted = true;

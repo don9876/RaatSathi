@@ -32,9 +32,10 @@ async def timer():
 
 @asynccontextmanager
 async def lifespan(app):
-    keys = {os.environ["DESK_KEY_" + s]: s for s in "ABC"}
-    if len(keys) != 3 or min(map(len, keys)) < 8:
-        raise ValueError("Set three distinct desk keys of at least eight characters")
+    ids = [d["id"] for d in e.SEED["shelters"]]
+    keys = {os.environ["DESK_KEY_" + s]: s for s in ids}
+    if len(keys) != len(ids) or min(map(len, keys)) < 8:
+        raise ValueError("Set distinct desk keys of at least eight characters")
     app.state.keys = keys
     e.init()
     tick()
@@ -106,7 +107,7 @@ def status(db, k, cancel=False):
         )
         return status(db, k)
     rows = db.execute(
-        """select shelter_id,label,state as outcome,created_at,expires_at,decided_at
+        """select o.id as offer_id,shelter_id,label,state as outcome,created_at,expires_at,decided_at
  from offers o join shelters s on s.id=o.shelter_id where request_id=? order by o.rowid""",
         (r["id"],),
     )
@@ -118,6 +119,7 @@ def status(db, k, cancel=False):
         group=r["group_type"],
         step_free=bool(r["step_free"]),
         server_time=e.now(),
+        upcoming=e.remaining(db, r) if r["state"] == "waiting" else [],
         history=list(map(dict, rows)),
     )
 
@@ -137,6 +139,35 @@ def options():
         poll_seconds=2,
         offer_ttl_seconds=e.TTL,
     )
+
+
+@app.post("/api/matches")
+def preview(n: Need):
+    with e.transaction() as db:
+        return e.matches(db, n.area, n.people, n.group, n.step_free)
+
+
+@app.post("/api/requests/current/next/{oid}")
+def skip(oid: str, k=Depends(key)):
+    with e.transaction() as db:
+        o = db.execute(
+            """select o.* from offers o join requests r on r.id=o.request_id
+        where r.key_hash=? and o.id=? and o.state='pending'""",
+            (k, oid),
+        ).fetchone()
+        if not o or not e.remaining(
+            db,
+            db.execute(
+                "select * from requests where id=?", (o["request_id"],)
+            ).fetchone(),
+        ):
+            raise HTTPException(409, "Options changed")
+        db.execute(
+            "update offers set state='cancelled',decided_at=? where id=?",
+            (e.now(), oid),
+        )
+        e.advance(db, o["request_id"])
+        return status(db, k)
 
 
 @app.post("/api/requests")

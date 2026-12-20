@@ -53,11 +53,10 @@ def transaction():
 def init():
     with transaction() as db:
         db.executescript((ROOT / "schema.sql").read_text())
-        if not db.execute("select 1 from shelters").fetchone():
-            db.executemany(
-                "insert into shelters values (:id,:label,:family_ok,:individual_ok,:step_free,:available,:skk_km,:av_km)",
-                SEED["shelters"],
-            )
+        db.executemany(
+            "insert into shelters values (:id,:label,:family_ok,:individual_ok,:step_free,:available,:skk_km,:av_km) on conflict(id) do nothing",
+            SEED["shelters"],
+        )
 
 
 def now(offset=0):
@@ -66,24 +65,41 @@ def now(offset=0):
     )
 
 
-TTL = int(os.getenv("OFFER_TTL_SECONDS", "30"))
+TTL = int(os.getenv("OFFER_TTL_SECONDS", "300"))
 if TTL < 1:
     raise ValueError("TTL must be positive")
 
 
+def matches(db, area, people, group, step_free, rid=None):
+    return [
+        dict(row)
+        for row in db.execute(
+            """select id,label,available,step_free,
+        case ? when 'SKK' then skk_km else av_km end as km
+        from shelters where available>=? and step_free>=?
+        and (case ? when 'family' then family_ok else individual_ok end)=1
+        and id not in (select shelter_id from offers where request_id=?)
+        order by km,id""",
+            (area, people, step_free, group, rid),
+        )
+    ]
+
+
+def remaining(db, r):
+    return matches(db, r["area"], r["people"], r["group_type"], r["step_free"], r["id"])
+
+
 def advance(db, rid):
-    best = db.execute(
-        """select s.id from shelters s join requests r on r.id=?
- where r.state='waiting' and s.available>=r.people and s.step_free>=r.step_free
- and (case r.group_type when 'family' then family_ok else individual_ok end)=1
- and s.id not in (select shelter_id from offers where request_id=r.id)
- order by case r.area when 'SKK' then skk_km else av_km end,s.id limit 1""",
-        (rid,),
+    r = db.execute(
+        "select * from requests where id=? and state='waiting'", (rid,)
     ).fetchone()
+    if not r:
+        return
+    best = remaining(db, r)
     if best:
         db.execute(
             "insert into offers values(?,?,?,'pending',?,?,null)",
-            (uuid4().hex, rid, best[0], now(), now(TTL)),
+            (uuid4().hex, rid, best[0]["id"], now(), now(TTL)),
         )
     else:
         db.execute(

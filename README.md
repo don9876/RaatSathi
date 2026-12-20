@@ -13,19 +13,19 @@ python -m pip install -r requirements.txt
 python run.py
 ```
 
-On Windows use `py -3.12 -m venv .venv` and `.venv\Scripts\activate` before the last two commands. Initial dependency installation requires internet. The demo runs offline with no AWS keys, account, model or build step. Use one server process. Keep the terminal private because it prints the three temporary desk keys.
+On Windows use `py -3.12 -m venv .venv` and `.venv\Scripts\activate` before the last two commands. Initial dependency installation requires internet. The demo runs offline with no AWS keys, account, model or build step. Use one server process. Keep the terminal private because it prints the nine temporary desk keys.
 
 ## Show the flow in two minutes
 
 1. Start with fresh stock. Open [the requester](http://127.0.0.1:8000/) and two separate [caretaker tabs](http://127.0.0.1:8000/desk). Paste the launcher's A key into one desk and B into the other. An already open desk needs its new key after restart.
 2. In the requester tab expand the text helper, type **SKK chaar log family**, then click Suggest details. Check the fields. Leave step-free unchecked and check consent for the fictional group. Click Send request.
-3. Point out that Market Desk is closer but only serves individuals. Decline at Park Desk within 30 seconds. Watch the original tab switch to East Desk. Accept there. Show the timestamp and zero remaining spaces at East Desk. The terminal shows Cedar authorizing each decision.
-4. Send a second identical request without answering. Park expires and East no longer fits. Show the exhausted result. For a live recording set OFFER_TTL_SECONDS to 12 before starting. The server polls for expired offers once a second. Tabs refresh every two seconds.
+3. Point out that Market Desk is closer but only serves individuals. Decline at Park Desk within five minutes. Watch the original tab switch to East Desk. Accept there. Show the timestamp and zero remaining spaces at East Desk. The terminal shows Cedar authorizing each decision.
+4. Send a second identical request. Expand the match preview before sending. East no longer fits. Move from Park to Garden using the button or wait for expiry. Each desk gets five minutes by default. Set `OFFER_TTL_SECONDS=600` before launch for ten minutes. Existing offers keep their original deadlines. The server checks expiry every second and tabs refresh every two seconds. A caretaker must sign in and accept manually.
 5. Show the wrong-desk denial with `python -m pytest -q -s --log-cli-level=INFO -k test_retry`. Never film the keys. Explain that manual caretaker decisions and database updates are separate from Cedar's authorization.
 
 ![Mobile confirmation after a decline](demo-screen.png)
 
-Stock persists in demo.db across restarts. Stop with Ctrl+C, then use a new file for a clean run, for example `DB_PATH=take2.db python run.py` on Linux or macOS. PORT changes the local port. DESK_KEY_A, DESK_KEY_B and DESK_KEY_C optionally override generated tokens with distinct secrets of at least eight characters. run.py reads .env with existing environment variables taking precedence. Keep them out of Git.
+Startup adds missing desks without resetting existing balances. Stock persists in demo.db across restarts. Stop with Ctrl+C, then use a new file for a clean run, for example `DB_PATH=take2.db python run.py` on Linux or macOS. PORT changes the local port. DESK_KEY_A through DESK_KEY_I optionally override generated tokens with distinct secrets of at least eight characters. run.py reads .env with existing environment variables taking precedence. Keep them out of Git.
 
 ## Implementation map
 
@@ -46,6 +46,8 @@ Stock persists in demo.db across restarts. Stop with Ctrl+C, then use a new file
 
 | Operation | Handler | Behaviour |
 |---|---|---|
+| POST /api/matches | preview | Same fields as a request with consent false. Returns ranked desks without opening a case. Capacity can change before acceptance. |
+| POST /api/requests/current/next/{oid} | skip | Close this pending offer and advance to the nearest eligible alternative. Requires the request key. Returns 409 if stale or no alternative remains. |
 | GET /api/options | options | Area aliases, model flag and timing |
 | POST /api/draft | draft | Text to suggested fields only. Review every value. |
 | POST /api/requests | create | Body below. First create returns 201, same key and body replay returns 200. Changed payload returns 409. |

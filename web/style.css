@@ -208,3 +208,64 @@ summary {
 details p {
   font-size: 14px;
 }
+.matches:not(:empty),
+.active {
+  background: #e4f1e9;
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 18px;
+  color: #124f48;
+  font-size: 14px;
+}
+.matches details {
+  margin: 0;
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: baseline;
+}
+.matches .line {
+  margin-top: 10px;
+}
+.active {
+  background: #124d4c;
+  color: #edf9f4;
+}
+.active b {
+  font-size: 18px;
+}
+.active strong {
+  color: #ffce87;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  margin: 10px 0 16px;
+  accent-color: #ffce87;
+}
+.event {
+  border-top: 1px solid #dbe2dd;
+  padding: 12px 0;
+  font-size: 13px;
+  color: #486465;
+}
+.event .line {
+  color: #153b40;
+  font-size: 15px;
+}
+h3 {
+  font-size: 16px;
+  margin: 24px 0 10px;
+}
+.directory {
+  margin: 12px 0;
+  display: block;
+  color: #06675f;
+  text-decoration: underline;
+}

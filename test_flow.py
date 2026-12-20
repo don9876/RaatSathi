@@ -11,7 +11,7 @@ from main import app, tick
 @pytest.fixture
 def c(monkeypatch, tmp_path):
     monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
-    for s in "ABC":
+    for s in "ABCDEFGHI":
         monkeypatch.setenv("DESK_KEY_" + s, "fixture-" + s)
     with TestClient(app) as client:
         yield client
@@ -73,7 +73,7 @@ def test_timeout(c, monkeypatch):
     submit(c, k)
     (a,) = inbox(c, "A")["offers"]
     clock = e.now
-    monkeypatch.setattr(e, "now", lambda offset=0: clock(31 + offset))
+    monkeypatch.setattr(e, "now", lambda offset=0: clock(e.TTL + 1 + offset))
     tick()
     tick()
     assert act(c, "A", a).status_code == 409
@@ -92,7 +92,7 @@ def test_race(c):
 
 def test_inputs(c):
     assert c.get("/api/desk").status_code == 401
-    assert submit(c, key(), people=5).json()["state"] == "exhausted"
+    assert submit(c, key(), people=5).json()["state"] == "waiting"
     for bad in [dict(people=0), dict(consent=False), dict(group="individual")]:
         assert submit(c, key(), **bad).status_code == 422
 
@@ -124,3 +124,30 @@ def test_directory(c, tmp_path, monkeypatch):
         directory.save("<html>offline</html>")
     assert cache.read_text() == "old"
     assert inbox(c, "A")["available"] == 4
+
+
+def test_large_group_and_skip(c):
+    n = dict(area="AV", people=8, group="family", step_free=True, consent=False)
+    choices = c.post("/api/matches", json=n).json()
+    assert len(choices) == 5 and choices[0]["id"] == "F"
+    k = key()
+    d = submit(c, k, **(n | dict(consent=True))).json()
+    o = d["history"][0]
+    assert d["upcoming"] == choices[1:]
+    url = "/api/requests/current/next/" + o["offer_id"]
+    assert c.post(url, headers=key()).status_code == 409
+    assert c.post(url, headers=k).json()["history"][-1]["shelter_id"] == "D"
+    assert c.post(url, headers=k).status_code == 409
+    assert not inbox(c, "F")["offers"]
+
+
+def test_upgrade_and_exhaustion(c):
+    with e.transaction() as db:
+        db.execute("delete from shelters where id>'C'")
+        db.execute("update shelters set available=0")
+    e.init()
+    assert inbox(c, "A")["available"] == 0
+    assert inbox(c, "D")["available"] == 12
+    with e.transaction() as db:
+        db.execute("update shelters set available=0")
+    assert submit(c, key()).json()["state"] == "exhausted"
