@@ -110,3 +110,11 @@ New request
 Automatic expiry OK
 
 ```
+
+## Groq and requester interface
+
+Consolidated intake into one action in web/index.html and web/site.js. GET /api/options selects the provider and disclosure. POST /api/draft retries with hosted=false on a failed hosted call. Manual submission remains separate. Simplified web/directory.html and preserved the historical occupancy warning. Acceptance changes internal fixture inventory only.
+
+- pytest -q passed 15 tests.
+- python browser_test.py passed at 390 × 844. Checked keyword mode, simulated hosted suggestions, missing people and cleared consent, simulated HTTP 503 fallback, directory search and reset, Park decline, East acceptance and subsequent expiry. Refreshed demo-screen.png.
+- Live Groq inference still needs a key and a supported model. Follow README before recording.

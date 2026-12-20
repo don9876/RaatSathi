@@ -103,7 +103,9 @@ The hosted adapters have been exercised with simulated transport responses. Actu
 
 ## Optional hosted requester intake
 
-Configure Bedrock or Groq as above, set `AGENT_INTAKE_ENABLED=1` in `.env` and restart the app. On the requester page expand **Fill from Hindi or English text** and select **Suggest with AI**. Only this button sends the description to the provider. **Suggest details** uses the offline keyword helper. Use fictional details for both flows.
+For Groq, copy `.env.example` to `.env` if starting fresh. Add your private `GROQ_API_KEY`, verify the sample model is available on your account and restart with `python run.py`. For an existing configuration set `AGENT_PROVIDER=groq`, `AGENT_INTAKE_ENABLED=1` and a tool-capable `MODEL_ID`. Set `AGENT_INTAKE_ENABLED=0` for keyword-only intake while keeping hosted directory search.
+
+Expand **Fill from Hindi or English text**. The provider notice appears when hosted suggestions are active. **Suggest details** sends the description only on click. Without configuration the same button uses keyword matching. On hosted failure the browser retries once using the keyword parser. No local model runs. Use fictional descriptions and omit personal details.
 
 Try “Sarai Kale Khan mein chaar logon ki family” and review the proposed area, four people and family group. Then try “SKK family” and verify that the form asks for the group size. The tool accepts the two demo areas, groups of one to eight, and the family or individual group type. Review every field and set accessibility and consent yourself. Sending the request is a separate form action.
 

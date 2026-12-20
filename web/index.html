@@ -7,28 +7,15 @@
   <header>
     <b><span>☾</span> RaatSaathi</b>
     <nav>
-      <a href="/">Find shelter</a
+      <a id="home" href="/directory">Directory</a
       ><a href="/desk" target="_blank" rel="noopener">Caretaker</a>
     </nav>
   </header>
   <main>
     <section>
       <small>DELHI &nbsp; / &nbsp; WINTER SUPPORT</small>
-      <h1 id="heading">Find shelter <br />together.</h1>
-      <p id="intro">
-        Request space for everyone in your group. Wait for a caretaker to
-        confirm before travelling.
-      </p>
-      <p>
-        <a
-          style="margin: 0; text-decoration: underline"
-          href="/directory"
-          target="_blank"
-          rel="noopener"
-          >Search real Delhi shelter records</a
-        >
-      </p>
-      <aside>Demo only · No real shelters contacted</aside>
+      <h1 id="heading">Find shelter</h1>
+      <p id="scope">Requests stay in this app. No beds are reserved.</p>
       <p class="help">Delhi shelter helpline · <b>14461</b></p>
     </section>
     <article>
@@ -37,7 +24,7 @@
         <h2>Who needs shelter?</h2>
         <details>
           <summary>Fill from Hindi or English text</summary>
-          <p>Check every suggestion before sending the request.</p>
+          <p id="privacy" hidden></p>
           <input
             id="phrase"
             maxlength="400"
@@ -46,12 +33,6 @@
           /><button class="secondary" type="button" id="hint">
             Suggest details
           </button>
-          <div id="hosted-intake" hidden>
-            <p>AI suggestions send the text to the configured provider. Use fictional details.</p>
-            <button class="secondary" type="button" id="ai-hint">
-              Suggest with AI
-            </button>
-          </div>
           <p id="feedback" role="status"></p>
         </details>
         <label
@@ -94,7 +75,7 @@
             type="password"
             required
             autocomplete="off"
-            placeholder="From the local launcher" /></label
+            placeholder="Enter desk key" /></label
         ><button>Open inbox →</button>
       </form>
       <div id="panel" aria-live="polite" hidden></div>

@@ -19,7 +19,7 @@ function summary(n) {
     n.group +
     " · " +
     n.people +
-    " people" +
+    (n.people === 1 ? " person" : " people") +
     (n.step_free ? " · Step-free" : "")
   );
 }
@@ -49,7 +49,7 @@ function render(d) {
     );
   }
   const titles = {
-    confirmed: "Space confirmed",
+    confirmed: "Request accepted",
     waiting: "Waiting for a reply",
     cancelled: "Request cancelled",
     exhausted: "No shelter confirmed",
@@ -76,7 +76,7 @@ function render(d) {
       )
       .join("") +
     (d.state === "exhausted"
-      ? "<p>All suitable desks have been tried. Delhi control room · 14461</p>"
+      ? "<p>All suitable desks have been tried.</p>"
       : "") +
     (waiting
       ? '<button class="secondary" value="cancel">Cancel request</button>'
@@ -111,7 +111,11 @@ function reset() {
   last = "";
   form.reset();
   form.hidden = false;
-  if (!staff) form.elements.people.disabled = false;
+  if (!staff) {
+    form.elements.people.disabled = false;
+    $("feedback").textContent = "";
+    form.querySelector("details").open = false;
+  }
 }
 async function refresh(action, id) {
   if (busy) return;
@@ -147,8 +151,10 @@ panel.onclick = (e) => {
 };
 if (staff) {
   $("heading").textContent = "Shelter desk";
-  $("intro").textContent =
-    "Review incoming requests. Accept only if the whole group can stay together.";
+  $("scope").hidden = true;
+  $("home").href = "/";
+  $("home").textContent = "Find shelter";
+  document.querySelector('a[href="/desk"]').hidden = true;
   $("request").hidden = true;
 } else {
   form.elements.group.onchange = () => {
@@ -179,11 +185,11 @@ form.hidden = !!sessionStorage[slot];
 if (form.hidden) refresh();
 async function suggest(hosted) {
   const text = $("phrase").value.trim();
-  if (!text) return;
+  if (!text) { $("phrase").focus(); return; }
   const msg = $("feedback");
-  $("hint").disabled = $("ai-hint").disabled = true;
+  $("hint").disabled = true;
   msg.textContent = "Checking your description…";
-  try {
+  async function draft(hosted) {
     const r = await fetch("/api/draft", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -191,7 +197,10 @@ async function suggest(hosted) {
       signal: AbortSignal.timeout(27000),
     });
     if (!r.ok) throw Error();
-    const { fields } = await r.json();
+    return r.json();
+  }
+  try {
+    const { fields } = await (hosted ? draft(true).catch(() => draft(false)) : draft(false));
     if (form.hidden || $("phrase").value.trim() !== text) {
       msg.textContent = "";
       return;
@@ -211,24 +220,26 @@ async function suggest(hosted) {
       !fields.people && "How many people need shelter?",
     ].filter(Boolean);
     msg.textContent = questions.length
-      ? questions.join(" ") + " Fill in the missing details below."
-      : "Review the suggestions and confirm access needs.";
+      ? questions.join(" ")
+      : "Review the details below.";
   } catch {
-    msg.textContent = hosted
-      ? "AI helper unavailable. Try Suggest details or fill in the form."
-      : "Helper unavailable. Fill in the form below.";
+    msg.textContent = "Please fill in the form below.";
   } finally {
-    $("hint").disabled = $("ai-hint").disabled = false;
+    $("hint").disabled = false;
   }
 }
 
 if (!staff) {
-  $("hint").onclick = () => suggest(false);
-  $("ai-hint").onclick = () => suggest(true);
+  let hosted = false;
+  $("hint").onclick = () => suggest(hosted);
   fetch("/api/options")
     .then((res) => res.json())
-    .then(({ intake_enabled }) => {
-      $("hosted-intake").hidden = !intake_enabled;
+    .then(({ intake_enabled, provider }) => {
+      if (!intake_enabled || $("phrase").value) return;
+      $("privacy").textContent = (provider === "groq" ? "Groq" : "Amazon Bedrock") +
+        " processes your description. Leave out names and phone numbers.";
+      $("privacy").hidden = false;
+      hosted = true;
     })
     .catch(() => {});
 }

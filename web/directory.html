@@ -34,18 +34,13 @@
     }
   </style>
   <header>
-    <b><span>☾</span> RaatSaathi</b><a href="/">Request demo</a>
+    <b><span>☾</span> RaatSaathi</b><a href="/">Find shelter</a>
   </header>
   <main>
     <section>
       <small>DUSIB / DELHI</small>
       <h1>Shelter directory</h1>
-      <aside>Historical data · No live bookings</aside>
-      <p>
-        Call the Delhi shelter control room at <b>14461</b> to check
-        availability, access and directions before travelling. Some listed sites
-        may be seasonal.
-      </p>
+      <p>Occupancy figures are historical. Call <b>14461</b> to check space and access before travelling.</p>
       <a
         style="margin: 0; text-decoration: underline"
         href="https://delhishelterboard.in/occupancy-report/"
@@ -53,7 +48,6 @@
       >
     </section>
     <article>
-      <p id="mode">Manual search · Works offline</p>
       <form id="ask" hidden>
         <label
           >Describe your search<input
@@ -62,11 +56,8 @@
             maxlength="400"
             placeholder="Sarai Kale Khan mein family ke liye"
         /></label>
-        <p>
-          Send only a locality and group needs. Leave out names, contacts and
-          exact addresses.
-        </p>
-        <button id="submit">Search with Strands</button>
+        <p id="mode"></p>
+        <button id="submit">Search by description</button>
       </form>
       <p id="note" role="status"></p>
 
@@ -101,7 +92,8 @@
         .then((o) => {
           if (o.agent_enabled) {
             el("mode").textContent =
-              "Optional hosted search · Sends your question to " + o.provider;
+              (o.provider === "groq" ? "Groq" : "Amazon Bedrock") +
+              " processes your question. Omit personal details.";
             el("ask").hidden = false;
           }
         })
@@ -138,11 +130,11 @@
             result.people +
             " · " +
             (result.family ? "Family label" : "All labels") +
-            ". Check these filters. Edit the manual search to reset.";
+            ". Edit the filters to reset.";
           show();
         } catch {
           el("note").textContent =
-            "Hosted search unavailable. Use the manual filters below.";
+            "Use the filters below to search.";
         } finally {
           el("submit").disabled = false;
         }

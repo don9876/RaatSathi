@@ -66,14 +66,23 @@ def check():
         expect(directory.locator("#count")).to_contain_text("0 results")
         print("Directory lookup and history OK")
         user.click("summary")
-        expect(user.locator("#ai-hint")).to_be_hidden()
+        expect(user.locator("#request details button")).to_have_count(1)
+        expect(user.locator("#privacy")).to_be_hidden()
+        user.fill("#phrase", "SKK chaar log family")
+        user.click("#hint")
+        expect(user.locator("#feedback")).to_contain_text("Review")
         user.route(
             "**/api/options",
-            lambda route: route.fulfill(json={"intake_enabled": True}),
+            lambda route: route.fulfill(
+                json={"intake_enabled": True, "provider": "groq"}
+            ),
         )
 
         def simulate_intake(route):
             if route.request.post_data_json["hosted"]:
+                if route.request.post_data_json["text"] != "SKK family":
+                    route.fulfill(status=503)
+                    return
                 route.fulfill(json={"fields": {"area": "SKK", "group": "family"}})
             else:
                 route.continue_()
@@ -83,7 +92,8 @@ def check():
         user.click("summary")
         user.fill("#phrase", "SKK family")
         user.check("[name=consent]")
-        user.click("#ai-hint")
+        expect(user.locator("#privacy")).to_contain_text("Groq")
+        user.click("#hint")
         expect(user.locator("#feedback")).to_contain_text(
             "How many people need shelter?"
         )
@@ -114,7 +124,7 @@ def check():
         a.get_by_text("Decline", exact=True).click(timeout=6000)
         user.reload()
         b.get_by_text("Accept", exact=True).click(timeout=6000)
-        expect(user.locator("#panel")).to_contain_text("Space confirmed")
+        expect(user.locator("#panel")).to_contain_text("Request accepted")
         expect(b.locator("#panel")).to_contain_text("0 available")
         print(user.locator("#panel").inner_text())
         user.screenshot(path="demo-screen.png")
