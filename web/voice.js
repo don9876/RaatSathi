@@ -15,8 +15,8 @@ export function setupVoice(form, groq) {
       "ब्राउज़र ऑडियो को अपनी वॉइस सेवा पर भेज सकता है। निजी जानकारी न दें।";
   if (format)
     document.querySelector("#voice p").textContent = hindi
-      ? "Groq को अधिकतम 30 सेकंड की आवाज़ भेजी जाएगी। रिकॉर्डिंग रद्द करने के लिए यह भाग बंद करें।"
-      : "Groq transcribes up to 30 seconds of audio. Close this section to discard before upload.";
+      ? "वॉइस सेवा को अधिकतम 30 सेकंड की आवाज़ भेजी जाएगी। रिकॉर्डिंग रद्द करने के लिए यह भाग बंद करें।"
+      : "A speech service processes up to 30 seconds of audio. Close this section to discard before upload.";
   if ((!format && !Speech) || !window.isSecureContext) {
     document.getElementById("voice").hidden = true;
     status.textContent = hindi
@@ -156,7 +156,7 @@ export function setupVoice(form, groq) {
         if (session !== active) return;
         if (error === "network")
           return finish(
-            "Browser speech service unreachable. Check your network or use Groq voice.",
+            "Browser speech service unreachable. Check your network or type below.",
           );
         if (error === "audio-capture")
           return finish("Microphone unavailable. Check your input device.");

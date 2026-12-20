@@ -142,3 +142,9 @@ Started from b0e8781 in a separate worktree. Earlier entries describe the origin
 - Added Strands plan_shelter and arrange_visits. Exercised both in order with mocked Groq chat transport, including consent refusal, acceptance of a reviewed plan and fallback after rejection.
 - Browser review caught key-required map tiles. Replaced provider with standard OpenStreetMap and visually verified Delhi streets. NS 23 walking preview from Kashmere Gate returned 712.7 metres, about ten minutes. Straight-line distance was 0.29 km.
 - 21 pytest tests passed. Chromium checked mobile and desktop widths, Hindi, the three-turn intake, map selection, directory, two roles, decline, skip, reload, acceptance and cancellation. Repeated with blocked tiles. Audio used a synthetic Chromium microphone and a stub transcription endpoint. Real Groq credentials, live Bedrock, real microphone accuracy and device-specific speech synthesis remain unverified.
+
+## Ask Saathi conversation audit
+
+The previous prompt requested OK and the client ignored model prose. The client also ranked a default family of four at Kashmere Gate before intake. Removed the prefilled search, opened chat first, separated manual controls, retained consent and added recent exchanges to hosted turns. The client now renders the hosted reply as text. Only validated tool results affect requests. The offline parser has explicit prompts and uses the same stock query. Provider branding removed from user-facing copy.
+
+23 API tests passed. Model transport was mocked for free-form history and the two-tool order. A repeated request against changed inventory produced a new top candidate. Chromium exercised the empty initial state, changes of location, manual search, chat-only review, decision flow, reset, a supplied free-form reply, and voice capture with synthetic audio. Live model access remains unverified. Simulated stock initialization and the three-attempt policy are still intentional.

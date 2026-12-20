@@ -215,7 +215,7 @@ def test_agent_plans_and_hands_off(c, monkeypatch):
 
     async def mock(self, **kw):
         calls.append(kw)
-        msg = {"role": "assistant", "content": "OK"}
+        msg = {"role": "assistant", "content": "I put NS 161 first as requested."}
         step = len(calls)
         if step < 3:
             name, args = [
@@ -252,6 +252,7 @@ def test_agent_plans_and_hands_off(c, monkeypatch):
         "/api/guide",
         json={"text": "Family of 4, Kashmere Gate, stairs OK. Try 161 first."},
     ).json()
+    assert p["reply"] == "I put NS 161 first as requested."
     assert p["mode"] == "groq" and p["arranged"] and len(calls) == 3
     assert [r["id"] for r in p["choices"]] == ["161", "23", "629"]
     assert not inbox(c, "all")["offers"]
@@ -263,3 +264,73 @@ def test_agent_plans_and_hands_off(c, monkeypatch):
     assert first["shelter_id"] == "161"
     act(c, "all", first, "decline")
     assert inbox(c, "all")["offers"][0]["shelter_id"] == "23"
+
+
+def test_same_question_follows_stock(c):
+    payload = {"text": "Family of 4 near Delhi Gate, stairs OK"}
+    first = c.post("/api/guide", json=payload).json()
+    assert first["total"] > 3
+    top = first["choices"][0]["id"]
+    with e.transaction() as db:
+        db.execute("update shelters set available=0 where id=?", (top,))
+    second = c.post("/api/guide", json=payload).json()
+    assert second["total"] == first["total"] - 1
+    assert second["choices"][0]["id"] != top
+    assert top not in [r["id"] for r in second["choices"]]
+    correction = c.post(
+        "/api/guide",
+        json={"memory": second["memory"], "text": "Actually alone in Dwarka Mor"},
+    ).json()
+    assert correction["memory"] == dict(
+        area="DW", group="individual", people=1, step_free=False
+    )
+    unknown = c.post(
+        "/api/guide", json={"text": "something unrelated", "memory": first["memory"]}
+    ).json()
+    assert unknown["unrecognized"] and not unknown["choices"]
+
+
+def test_freeform_chat(c, monkeypatch):
+    from openai.resources.chat.completions import AsyncCompletions
+    from openai.types.chat import ChatCompletion
+    import json
+
+    for name, value in dict(
+        AGENT_PROVIDER="groq",
+        GROQ_API_KEY="fixture",
+        MODEL_ID="fixture",
+        AGENT_INTAKE_ENABLED="1",
+    ).items():
+        monkeypatch.setenv(name, value)
+
+    async def reply(self, **kw):
+        content = kw["messages"][-1]["content"]
+        prompt = json.loads(
+            content[0]["text"] if isinstance(content, list) else content
+        )
+        answer = prompt["history"][-1]["reply"] + " " + prompt["reply"]
+        return ChatCompletion(
+            id="conversation",
+            created=1,
+            model="fixture",
+            object="chat.completion",
+            choices=[
+                dict(
+                    index=0,
+                    message=dict(role="assistant", content=answer),
+                    finish_reason="stop",
+                )
+            ],
+            usage=dict(prompt_tokens=10, completion_tokens=10, total_tokens=20),
+        )
+
+    monkeypatch.setattr(AsyncCompletions, "create", reply)
+    d = c.post(
+        "/api/guide",
+        json={
+            "text": "Can you explain?",
+            "history": [{"user": "What is this?", "reply": "A Delhi directory."}],
+        },
+    ).json()
+    assert d["reply"] == "A Delhi directory. Can you explain?"
+    assert d["informational"] and not d["choices"]

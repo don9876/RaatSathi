@@ -360,7 +360,7 @@ def voice_enabled():
 @app.post("/api/transcribe")
 async def transcribe(request: Request, language: Literal["hi", "en"]):
     if not voice_enabled():
-        raise HTTPException(503, "Groq voice is disabled.")
+        raise HTTPException(503, "Voice transcription is disabled.")
     mime = request.headers.get("content-type", "").split(";")[0]
     ext = {"audio/webm": "webm", "audio/mp4": "m4a", "audio/ogg": "ogg"}.get(mime)
     if not ext:
@@ -382,14 +382,16 @@ async def transcribe(request: Request, language: Literal["hi", "en"]):
             )
             if result.status_code in (401, 403):
                 raise HTTPException(
-                    503, "Groq access denied. Check the server API key."
+                    503, "Transcription access denied. Check the server API key."
                 )
             if result.status_code == 429:
-                raise HTTPException(429, "Groq rate limit reached. Try again later.")
+                raise HTTPException(
+                    429, "Transcription rate limit reached. Try again later."
+                )
             result.raise_for_status()
             text = result.json()["text"].strip()
     except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
-        raise HTTPException(502, "Groq transcription failed. Retry or type below.")
+        raise HTTPException(502, "Audio transcription failed. Retry or type below.")
     if not text:
         raise HTTPException(422, "No speech detected.")
     return {"text": text}

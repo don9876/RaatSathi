@@ -624,3 +624,26 @@ footer span {
     padding: 10px;
   }
 }
+#summary {
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+#mode {
+  display: block;
+  margin: 0 auto 12px;
+}
+#chat {
+  max-height: 330px;
+  line-height: 1.55;
+}
+#chat div {
+  white-space: pre-wrap;
+}
+#chat .me {
+  background: #ffda8e;
+  color: #16352f;
+  justify-self: end;
+}
+#manual {
+  margin-bottom: 14px;
+}

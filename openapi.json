@@ -552,6 +552,26 @@
         ],
         "title": "Decision"
       },
+      "Exchange": {
+        "properties": {
+          "user": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "User"
+          },
+          "reply": {
+            "type": "string",
+            "maxLength": 1500,
+            "title": "Reply"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user",
+          "reply"
+        ],
+        "title": "Exchange"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -718,6 +738,23 @@
       },
       "Turn": {
         "properties": {
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/Exchange"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "History"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "hi",
+              "en"
+            ],
+            "title": "Language",
+            "default": "en"
+          },
           "text": {
             "type": "string",
             "maxLength": 400,

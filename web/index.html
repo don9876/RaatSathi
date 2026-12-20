@@ -42,9 +42,9 @@
         <div class="layout">
           <aside>
             <form id="search">
-              <details id="assistant">
+              <details id="assistant" open>
                 <summary id="assistantTitle"></summary>
-                <div id="chat"></div>
+                <div id="chat" role="log" aria-live="polite"></div>
                 <p id="privacy"></p>
                 <div id="voice" hidden>
                   <div class="row">
@@ -69,7 +69,8 @@
                   ><button type="button" id="clear"></button>
                 </div>
               </details>
-              <section class="panel">
+              <button id="mode" class="link" type="button"></button>
+              <section class="panel" id="manual" hidden>
                 <label for="area" id="areaTitle"></label
                 ><select id="area"></select>
                 <div class="row">
@@ -93,7 +94,7 @@
                   <div class="row">
                     <button type="button" id="minus" aria-label="Decrease">
                       −</button
-                    ><strong id="people">4</strong
+                    ><strong id="people">1</strong
                     ><button type="button" id="plus" aria-label="Increase">
                       +
                     </button>
@@ -102,6 +103,9 @@
                 <label class="check"
                   ><input id="step" type="checkbox" /><span id="stepText"></span
                 ></label>
+              </section>
+              <section id="review" class="panel" hidden>
+                <div id="summary"></div>
                 <div id="selection"></div>
                 <label class="check"
                   ><input id="consent" type="checkbox" required /><span

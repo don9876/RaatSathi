@@ -21,8 +21,8 @@ No AWS credentials, local model, GPS or background notification services are req
 
 ## Two-minute walkthrough
 
-1. Open the caretaker console in a second tab, sign in and leave it open. Start on a fresh database. Open Ask Saathi. Send “Kashmere Gate family”, then “चार”, then “no” when asked about step-free access. Try Read aloud if your browser has the selected voice. Spoken input requires microphone permission on localhost or HTTPS.
-2. Inspect the three options. The blue dot is the selected start and gold is the first choice. Open Details for NS 23 to compare seven nights of reported occupancy, walking distance and straight-line distance. Close the dialog. Changing the filters or choosing another card replaces the suggested sequence.
+1. Open the caretaker console in a second tab, sign in and leave it open. Start on a fresh database. Ask Saathi opens automatically on the requester page. Send “Kashmere Gate family”, then “चार”, then “no” when asked about step-free access. Try Read aloud if your browser has the selected voice. Spoken input requires microphone permission on localhost or HTTPS.
+2. Inspect the proposed sequence of up to three options. The blue dot is the selected start and gold is the first choice. Open Details for NS 23 to compare seven nights of reported occupancy, walking distance and straight-line distance. Close the dialog. Changing the filters or choosing another card replaces the suggested sequence.
 3. Check consent, send and watch the countdown. Decline the first offer from the caretaker console. The next appears automatically. Accept it and return to the requester. Show the recorded outcome and time. For a quick timeout demonstration start with `OFFER_TTL_SECONDS=15 python run.py`. Each new offer normally gets 300 seconds.
 4. Open Directory and filter by NS 254. The official entry has no usable coordinates in this snapshot. The details stay available without a fabricated route. Try the Hindi toggle before starting another request. Changing language reloads the screen and resets the unsent draft.
 
@@ -30,7 +30,8 @@ No AWS credentials, local model, GPS or background notification services are req
 
 Copy .env.example to .env, set GROQ_API_KEY, verify MODEL_ID supports tools on your account, then restart. Keep secrets server-side. The launcher reads .env without overriding exported values. AGENT_PROVIDER=off disables hosted services. AGENT_INTAKE_ENABLED=0 disables hosted intake only. For Bedrock set AGENT_PROVIDER=bedrock, AWS_REGION, an available Converse tool model ID and boto3 credentials with model invocation access.
 
-- Ask Saathi passes the current reply and structured fields to a fresh AWS Strands agent. plan_shelter merges needs and checks missing fields. arrange_visits can reorder all three eligible candidates. The server validates each tool input and does not show free-form model claims. A tool failure or timeout enables keyword mode. The browser displays the mode. Conversation memory lasts until reset or page reload.
+- Ask Saathi passes the current reply and structured fields to a fresh AWS Strands agent. plan_shelter merges needs and checks missing fields. arrange_visits can reorder all three eligible candidates. The browser sends up to six recent exchanges, language, and structured needs. The chat shows the model's own answer as plain text. Tool inputs and results control the selection and the reviewed request. Free-form text cannot create a request. The model can still make mistakes, so verify information in the cards.
+- Keyword mode uses deterministic prompts and parsing when hosted intake is disabled or unavailable. Check GET /api/options for intake_enabled. The server logs only the exception type for hosted failures. No model runs in keyword mode. Start over clears chat context. Manual search is available separately. The initial map shows the directory without a preselected origin or group. An answer without a search tool call does not create a new shortlist.
 - The requester reviews and consents. Matching and retry execution use SQLite transactions independently of the model. The stored order is rechecked at each handoff. A full desk is bypassed. Only a caretaker can accept. There is no autonomous calling or external dispatch.
 - Groq voice uses MediaRecorder with a 30-second limit. Stop uploads the recording through the server to whisper-large-v3-turbo. Close the assistant during recording to discard. Without Groq or supported recording formats, compatible browsers can use their speech recognition service. Text remains editable. Read aloud uses browser speech synthesis. Service availability and pronunciation depend on the browser and device.
 - Hosted services may charge for text and audio. Do not submit identifying information. Treat manual map pins as public meeting points. The server stores the selected start with submitted requests. Tiles reveal the viewed region. Walking directions send endpoints to routing.openstreetmap.de or Google Maps on user action. No device location is requested.
@@ -57,7 +58,7 @@ See openapi.json or /docs. All paths below start with /api.
 | Method and path | Usage |
 |---|---|
 | GET /options, /catalog, /directory | Landmarks and flags, enriched stock, raw historical report |
-| POST /guide | Reply plus memory. Returns fields, next question, proposed order and mode |
+| POST /guide | Text, memory, history and language. Returns optional generated reply, fields, next question, citywide total, proposed order and mode |
 | POST /assistant, /draft | Hosted directory search and legacy field extraction |
 | POST /transcribe?language=hi or en | WebM, MP4 or Ogg bytes up to 4 MB |
 | POST /matches | Preview the ranked pool without creating an offer |
