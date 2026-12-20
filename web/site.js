@@ -73,8 +73,7 @@ const describe = (o) =>
   " · " +
   o.people +
   " " +
-  t("people", "लोग") +
-  (o.step_free ? " · " + t("Step-free", "बिना सीढ़ी") : "");
+  (o.people === 1 ? t("person", "व्यक्ति") : t("people", "लोग"));
 let timer,
   busy = false,
   rev = 0;
@@ -147,7 +146,6 @@ function overview() {
   proposal = [];
   subset = null;
   $("review").hidden = true;
-  $("consent").checked = false;
   $("submit").disabled = true;
   $("cards").replaceChildren();
   $("more").hidden = true;
@@ -191,8 +189,6 @@ const need = () => ({
   area: $("area").value,
   people: +$("people").textContent,
   group: $("family").classList.contains("active") ? "family" : "individual",
-  step_free: $("step").checked,
-  consent: $("consent").checked,
 });
 function chooseArea(code) {
   if (!areas[code]) {
@@ -312,7 +308,8 @@ function draw(fit = false) {
     marker.bindTooltip(esc(r.label));
     marker.on("click", () => detail(r.id));
   }
-  if (fit) map.fitBounds(coords, { padding: [50, 50], maxZoom: 15, animate: false });
+  if (fit)
+    map.fitBounds(coords, { padding: [50, 50], maxZoom: 15, animate: false });
 }
 function distance(r) {
   return r.km == null
@@ -341,7 +338,6 @@ function cards() {
     if (!visible && (q || subset)) {
       selected = rows.find((r) => r.eligible);
       proposal = [];
-      $("consent").checked = false;
     } else if (!selected && !q && !subset) {
       selected = matches.find((r) => r.eligible);
     }
@@ -375,7 +371,7 @@ function cards() {
       .slice(0, limit)
       .map(
         (r, i) =>
-          `<article class="card ${selected?.id === r.id ? "selected" : ""}"><div class="row"><span class="badge">${i + 1} · NS ${r.id}</span><b>${r.km != null ? distance(r) : r.point ? t("Mapped", "मानचित्र पर") : distance(r)}</b></div><h3>${esc(r.label)}</h3><span class="tag">${r.available} ${t("places", "स्थान")}${r.step_free ? t(" · Step-free", " · बिना सीढ़ी") : ""}</span><div class="row"><button data-info="${r.id}">${t("Details", "विवरण")}</button>${!active && r.eligible && r.id !== selected?.id ? `<button data-use="${r.id}">${t("Choose", "चुनें")}</button>` : ""}${!r.eligible && origin ? "<small>" + t("Outside criteria", "अनुपयुक्त") + "</small>" : ""}</div></article>`,
+          `<article class="card ${selected?.id === r.id ? "selected" : ""}"><div class="row"><span class="badge">${i + 1} · NS ${r.id}</span><b>${r.km != null ? distance(r) : r.point ? t("Mapped", "मानचित्र पर") : distance(r)}</b></div><h3>${esc(r.label)}</h3><span class="tag">${r.available} ${t("places", "स्थान")}</span><div class="row"><button data-info="${r.id}">${t("Details", "विवरण")}</button>${!active && r.eligible && r.id !== selected?.id ? `<button data-use="${r.id}">${t("Choose", "चुनें")}</button>` : ""}${!r.eligible && origin ? "<small>" + t("Outside criteria", "अनुपयुक्त") + "</small>" : ""}</div></article>`,
       )
       .join("") ||
     "<p>" +
@@ -397,18 +393,13 @@ async function refresh(order = []) {
     return;
   }
   $("filter").hidden = false;
-  put(
-    "legend",
-    "Straight-line distances · Simulated access",
-    "सीधी दूरी · काल्पनिक सुविधाएँ",
-  );
+  put("legend", "Straight-line distances", "सीधी दूरी");
   proposal = Array.isArray(order) ? order : [];
   const version = ++rev;
-  $("consent").checked = false;
   $("submit").disabled = true;
   const n = need();
   try {
-    const ranked = await api("matches", { ...n, consent: false });
+    const ranked = await api("matches", n);
     if (version !== rev || active) return;
     const good = new Set(ranked.map((r) => r.id));
     matches = ranked.map((r) => ({ ...r, eligible: true }));
@@ -443,7 +434,6 @@ function use(id) {
   if (active) return;
   proposal = [];
   selected = matches.find((r) => r.id === id && r.eligible);
-  $("consent").checked = false;
   cards();
   draw(true);
   $("selection").scrollIntoView({ block: "center", behavior: "smooth" });
@@ -625,11 +615,6 @@ function guide() {
       "आप दिल्ली में किस जगह के पास हैं?",
     ),
     people: t("How many people need shelter?", "कितने लोगों के लिए जगह चाहिए?"),
-    group: t("Family or individual?", "परिवार या अकेले?"),
-    step_free: t(
-      "Do you need step-free access? Yes or no?",
-      "क्या बिना सीढ़ी का प्रवेश चाहिए? हाँ या नहीं?",
-    ),
   };
   function say(text, me = false) {
     const div = document.createElement("div");
@@ -644,7 +629,6 @@ function guide() {
     memory = {};
     ready = false;
     $("filter").value = "";
-    $("step").checked = false;
     $("area").value = "";
     group("individual", 1);
     $("tools").hidden = true;
@@ -653,8 +637,8 @@ function guide() {
     $("feedback").textContent = "";
     say(
       t(
-        "Where in Delhi? Who needs shelter?",
-        "आप दिल्ली में कहाँ हैं और किसे आश्रय चाहिए?",
+        "Where in Delhi and how many people?",
+        "दिल्ली में कहाँ और कितने लोगों के लिए?",
       ),
     );
   };
@@ -664,7 +648,6 @@ function guide() {
     $("manual").hidden = chatting;
     $("assistant").open = chatting;
     put("mode", "Manual search", "फ़ॉर्म से खोजें");
-    $("consent").checked = false;
   }
   mode();
   $("mode").onclick = () => {
@@ -681,7 +664,6 @@ function guide() {
   });
   $("clear").onclick = () => {
     clear();
-    $("consent").checked = false;
     refresh();
   };
   $("listen").onclick = () => speak(reply);
@@ -700,7 +682,6 @@ function guide() {
     $("mode").disabled = $("hint").disabled = $("clear").disabled = true;
     $("review").hidden = true;
     $("speech").textContent = "";
-    $("consent").checked = false;
     put("feedback", "Checking…", "जाँच रहे हैं…");
     try {
       const d = await api("guide", {
@@ -725,7 +706,6 @@ function guide() {
         if (ready) {
           chooseArea(memory.area);
           group(memory.group, memory.people);
-          $("step").checked = memory.step_free;
           subset = null;
           $("filter").value = "";
           await refresh(d.choices.map((r) => r.id));
@@ -735,8 +715,8 @@ function guide() {
       else if (d.unrecognized)
         say(
           t(
-            "I didn't understand that. Try a landmark, group size or access need.",
-            "समझ नहीं आया। जगह, संख्या या ज़रूरत लिखें।",
+            "I didn't understand that. Try a landmark and number of people.",
+            "समझ नहीं आया। जगह और लोगों की संख्या लिखें।",
           ),
         );
       else if (d.ask) say(ask[d.ask]);
@@ -748,9 +728,7 @@ function guide() {
               " matches across Delhi. " +
               (first.km == null
                 ? "First option: "
-                : "Nearest mapped choice from " +
-                  areaLabel(memory.area) +
-                  ": ") +
+                : "First mapped choice from " + areaLabel(memory.area) + ": ") +
               first.label +
               " · " +
               distance(first) +
@@ -807,8 +785,6 @@ async function requester() {
   put("family", "Family", "परिवार");
   put("individual", "Individual", "व्यक्ति");
   put("number", "People", "लोग");
-  put("stepText", "Step-free entrance", "बिना सीढ़ी का प्रवेश");
-  put("consentText", "I have everyone’s consent", "सभी की सहमति है");
   put("submit", "Send request →", "अनुरोध भेजें →");
   put("more", "Show more", "और दिखाएँ");
   put("fit", "Recenter", "केंद्र पर जाएँ");
@@ -819,7 +795,7 @@ async function requester() {
 
   initMap();
   guide();
-  $("area").onchange = $("step").onchange = refresh;
+  $("area").onchange = refresh;
   for (const k of ["family", "individual", "minus", "plus"])
     $(k).onclick = () => {
       const n = need();
@@ -925,7 +901,6 @@ async function requester() {
   });
   if (directory && ss.case) {
     put("submit", "View current request", "अनुरोध देखें");
-    $("consent").required = false;
   }
   $("search").onsubmit = (e) => {
     e.preventDefault();

@@ -1,6 +1,6 @@
 # RaatSaathi · Delhi
 
-Find a Delhi night shelter, keep a group together and follow one request across up to three desks. The directory and request flow share 383 DUSIB identities. Inventory, accessibility, eligibility and decisions are simulated. Nothing contacts a real shelter or reserves a bed. Use fictional examples. For real assistance, confirm with the [Delhi shelter control room](https://delhishelterboard.in/main/?page_id=3346) at 14461.
+Find a Delhi night shelter, keep a group together and follow one request across up to three desks. The directory and request flow share 383 DUSIB identities. Inventory, eligibility and decisions are simulated. Nothing contacts a real shelter or reserves a bed. Use fictional examples. For real assistance, confirm with the [Delhi shelter control room](https://delhishelterboard.in/main/?page_id=3346) at 14461.
 
 ![Delhi request screen](delhi.png)
 
@@ -17,13 +17,13 @@ python run.py
 
 On Windows use `py -3.12 -m venv .venv` and `.venv\Scripts\activate` before installing. Open [Find shelter](http://127.0.0.1:8000/), [Directory](http://127.0.0.1:8000/directory) and [Caretaker](http://127.0.0.1:8000/desk). The terminal prints one private local console key for all desks. Keep it out of recordings. Configure OPERATOR_KEY to persist it, or DESK_KEY_23 for a key limited to NS 23. Use distinct secrets of at least eight characters. The default operator key rotates on restart.
 
-No AWS credentials, local model, GPS or background notification services are required. Use a single local process. The map uses online tiles and the street route requires connectivity. With tiles blocked, the app retains a coordinate grid, public points, manual inputs, keyword parsing, the local directory and the entire desk workflow. Accessible entrance is a simulated requirement to review yourself.
+No AWS credentials, local model, GPS or background notification services are required. Use a single local process. The map uses online tiles and the street route requires connectivity. With tiles blocked, the app retains a coordinate grid, public points, manual inputs, keyword parsing, the local directory and the entire desk workflow.
 
 ## Two-minute walkthrough
 
-1. Open the caretaker console in a second tab, sign in and leave it open. Start on a fresh database. Ask Saathi opens automatically on the requester page. Send “Kashmere Gate family”, then “चार”, then “no” when asked about step-free access. Try Read aloud if your browser has the selected voice. Expand **Voice input** to choose the language and tap **Speak**. Spoken input requires microphone permission on localhost or HTTPS.
+1. Open the caretaker console in a second tab, sign in and leave it open. Start on a fresh database. Ask Saathi opens automatically on the requester page. Send “Kashmere Gate, 4 people” for immediate results. Alternatively give the landmark first, then “चार” when asked how many. Chat maps one person to Individual and larger groups to Family. Try Read aloud if your browser has the selected voice. Expand **Voice input** to choose the language and tap **Speak**. Spoken input requires microphone permission on localhost or HTTPS.
 2. Inspect the proposed sequence of up to three options. The blue dot is the selected start and gold is the first choice. Open Details for NS 23 to compare seven nights of reported occupancy, walking distance and straight-line distance. Close the dialog. Changing the filters or choosing another card replaces the suggested sequence.
-3. Check consent, send and watch the countdown. Decline the first offer from the caretaker console. The next appears automatically. Accept it and return to the requester. Show the recorded outcome and time. For a quick timeout demonstration start with `OFFER_TTL_SECONDS=15 python run.py`. Each new offer normally gets 300 seconds.
+3. Select **Send request** and watch the countdown. Decline the first offer from the caretaker console. The next appears automatically. Accept it and return to the requester. Show the recorded outcome and time. For a quick timeout demonstration start with `OFFER_TTL_SECONDS=15 python run.py`. Each new offer normally gets 300 seconds.
 4. Open Directory and filter by NS 254. The official entry has no usable coordinates in this snapshot. The details stay available without a fabricated route. Try the Hindi toggle before starting another request. Changing language reloads the screen and resets the unsent draft.
 
 ## AI and voice
@@ -32,7 +32,7 @@ Copy .env.example to .env, set GROQ_API_KEY, verify MODEL_ID supports tools on y
 
 - Ask Saathi passes the current reply and structured fields to a fresh AWS Strands agent. plan_shelter merges needs and checks missing fields. arrange_visits can reorder all three eligible candidates. The browser sends up to six recent exchanges, language, and structured needs. The chat shows the model's own answer as plain text. Tool inputs and results control the selection and the reviewed request. Free-form text cannot create a request. The model can still make mistakes, so verify information in the cards.
 - Keyword mode uses deterministic prompts and parsing when hosted intake is disabled or unavailable. Check GET /api/options for intake_enabled. The server logs only the exception type for hosted failures. No model runs in keyword mode. Start over clears chat context. Manual search is available separately. The initial map shows the directory without a preselected origin or group. An answer without a search tool call does not create a new shortlist.
-- The requester reviews and consents. Matching and retry execution use SQLite transactions independently of the model. The stored order is rechecked at each handoff. A full desk is bypassed. Only a caretaker can accept. There is no autonomous calling or external dispatch.
+- The requester reviews the results and selects Send request. Matching and retry execution use SQLite transactions independently of the model. The stored order is rechecked at each handoff. A full desk is bypassed. Only a caretaker can accept. There is no autonomous calling or external dispatch.
 - Groq voice uses MediaRecorder with a 30-second limit. Stop uploads the recording through the server to whisper-large-v3-turbo. Close the assistant during recording to discard. Without Groq or supported recording formats, compatible browsers can use their speech recognition service. Text remains editable. Read aloud uses browser speech synthesis. Service availability and pronunciation depend on the browser and device.
 - Hosted services may charge for text and audio. Do not submit identifying information. Treat manual map pins as public meeting points. The server stores the selected start with submitted requests. Tiles reveal the viewed region. Walking directions send endpoints to routing.openstreetmap.de or Google Maps on user action. No device location is requested.
 
@@ -62,7 +62,7 @@ See openapi.json or /docs. All paths below start with /api.
 | POST /assistant, /draft | Hosted directory search and legacy field extraction |
 | POST /transcribe?language=hi or en | WebM, MP4 or Ogg bytes up to 4 MB |
 | POST /matches | Preview the ranked pool without creating an offer |
-| POST /requests | Require consent, optional preferred ID and two backup IDs. Reuse the same X-Request-Key UUID v4 for retries |
+| POST /requests | Provide area, people and group, optionally a preferred ID and up to two backup IDs. Reuse the same X-Request-Key UUID v4 for retries |
 | GET /requests/current | History, next options, deadline and server time under the same key |
 | POST /requests/current/cancel, /requests/current/next/{oid} | Cancel or advance the specified pending offer |
 | GET /desk, POST /offers/{oid}/decision | X-Desk-Key for one desk or trusted local operator. Decide with accept or decline |

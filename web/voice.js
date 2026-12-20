@@ -41,7 +41,7 @@ export function setupVoice(form, groq) {
     if (text.length > phrase.maxLength)
       return finish(hindi ? "छोटा संदेश बोलें।" : "Try a shorter request.");
     phrase.value = text;
-    form.elements.consent.checked = false;
+
     finish();
     voice.open = false;
     phrase.focus();

@@ -86,8 +86,6 @@ class Need(BaseModel):
 
     people: int = Field(ge=1, le=8)
     group: Literal["family", "individual"]
-    step_free: bool
-    consent: bool
 
 
 class Decision(BaseModel):
@@ -136,7 +134,6 @@ def status(db, k, cancel=False):
         area=r["area"],
         people=r["people"],
         group=r["group_type"],
-        step_free=bool(r["step_free"]),
         server_time=e.now(),
         upcoming=e.remaining(db, r) if r["state"] == "waiting" else [],
         history=list(map(dict, rows)),
@@ -164,9 +161,7 @@ def options():
 @app.post("/api/matches")
 def preview(n: Need):
     with e.transaction() as db:
-        return e.matches(
-            db, n.area, n.people, n.group, n.step_free, preferred=n.preferred
-        )
+        return e.matches(db, n.area, n.people, n.group, preferred=n.preferred)
 
 
 @app.post("/api/requests/current/next/{oid}")
@@ -194,8 +189,8 @@ def skip(oid: str, k=Depends(key)):
 
 @app.post("/api/requests")
 def create(n: Need, response: Response, k=Depends(key)):
-    if not n.consent or (n.group == "individual" and n.people != 1):
-        raise HTTPException(422, "Check group size and consent")
+    if n.group == "individual" and n.people != 1:
+        raise HTTPException(422, "Check group size")
     with e.transaction() as db:
         args = (
             n.area,
@@ -203,10 +198,9 @@ def create(n: Need, response: Response, k=Depends(key)):
             n.preferred,
             n.people,
             n.group,
-            n.step_free,
         )
         prev = db.execute(
-            "select area,backups,preferred,people,group_type,step_free from requests where key_hash=?",
+            "select area,backups,preferred,people,group_type from requests where key_hash=?",
             (k,),
         ).fetchone()
         if prev:
@@ -214,14 +208,12 @@ def create(n: Need, response: Response, k=Depends(key)):
                 raise HTTPException(409, "Key already used")
         else:
             ids = ([n.preferred] if n.preferred else []) + n.backups
-            eligible = {
-                r["id"] for r in e.matches(db, n.area, n.people, n.group, n.step_free)
-            }
+            eligible = {r["id"] for r in e.matches(db, n.area, n.people, n.group)}
             if len(ids) != len(set(ids)) or not set(ids) <= eligible:
                 raise HTTPException(409, "Options changed. Review available shelters.")
             rid = secrets.token_hex(12)
             db.execute(
-                "insert into requests values(?,?,?,?,?,?,?,?,?,'waiting',?)",
+                "insert into requests values(?,?,?,?,?,?,?,0,?,'waiting',?)",
                 (rid, k, *args, e.now(), e.now()),
             )
             e.advance(db, rid)
@@ -246,7 +238,7 @@ def inbox(s=Depends(desk)):
     if s == "*":
         with e.transaction() as db:
             rows = db.execute(
-                """select o.id offer_id,o.shelter_id,s.label,s.available,r.area,r.people,r.group_type as 'group',r.step_free,o.expires_at from offers o join requests r on r.id=o.request_id join shelters s on s.id=o.shelter_id where o.state='pending' order by expires_at"""
+                """select o.id offer_id,o.shelter_id,s.label,s.available,r.area,r.people,r.group_type as 'group',o.expires_at from offers o join requests r on r.id=o.request_id join shelters s on s.id=o.shelter_id where o.state='pending' order by expires_at"""
             )
             return dict(
                 server_time=e.now(),
@@ -266,7 +258,7 @@ def inbox(s=Depends(desk)):
             "select label,available from shelters where id=?", (s,)
         ).fetchone()
         rows = db.execute(
-            """select o.id as offer_id,r.area,r.people,r.group_type as 'group',r.step_free,o.expires_at
+            """select o.id as offer_id,r.area,r.people,r.group_type as 'group',o.expires_at
   from offers o join requests r on r.id=o.request_id where o.shelter_id=? and o.state='pending' order by expires_at""",
             (s,),
         )
@@ -274,7 +266,7 @@ def inbox(s=Depends(desk)):
             shelter_id=s,
             **info,
             server_time=e.now(),
-            offers=[{**r, "step_free": bool(r["step_free"])} for r in rows],
+            offers=[dict(r) for r in rows],
         )
 
 

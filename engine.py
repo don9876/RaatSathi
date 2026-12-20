@@ -53,6 +53,9 @@ def transaction():
 def init():
     with transaction() as db:
         db.executescript((ROOT / "schema.sql").read_text())
+        # Keep existing request history. The timestamp records submission only.
+        if any(row[1]=="consent_at" for row in db.execute("pragma table_info(requests)")):
+            db.execute("alter table requests rename column consent_at to submitted_at")
         db.executemany(
             "insert into shelters values (:id,:label,:family_ok,:individual_ok,:step_free,:available) on conflict(id) do nothing",
             SEED["shelters"],
@@ -70,14 +73,14 @@ if TTL < 1:
     raise ValueError("TTL must be positive")
 
 
-def matches(db, area, people, group, step_free, rid=None, preferred=None):
+def matches(db, area, people, group, rid=None, preferred=None):
     start = origin(area)
     rows = db.execute(
-        """select id,label,available,step_free from shelters
-    where available>=? and step_free>=?
+        """select id,label,available from shelters
+    where available>=?
     and (case ? when 'family' then family_ok else individual_ok end)=1
     and id not in (select shelter_id from offers where request_id=?)""",
-        (people, step_free, group, rid),
+        (people, group, rid),
     )
     result = [
         dict(r, point=POINTS.get(r["id"]), km=distance(start, POINTS.get(r["id"])))
@@ -104,7 +107,6 @@ def remaining(db, r):
         r["area"],
         r["people"],
         r["group_type"],
-        r["step_free"],
         r["id"],
         r["preferred"],
     )

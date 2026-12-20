@@ -153,3 +153,7 @@ The previous prompt requested OK and the client ignored model prose. The client 
 
 Removed redundant overview and directory captions, summary tiles and repeated manual selections. Collapsed voice options and deferred secondary chat actions until the first turn. Kept consent, simulation limits, voice privacy and the Delhi helpline. 23 API tests passed. Chromium checked chat and manual input, directory, Hindi, voice capture, desk decisions and the walking route.
 Map regression check found a stale list before rendering. The app now filters cards before drawing current markers. The online browser run asserts the selected pin is in view.
+
+## Short intake
+
+Removed step-free and group consent fields from both entry paths. Chat needs a landmark and headcount only. A single person maps to individual, larger groups to family. Results stop at review until Send request. Existing SQLite databases rename consent_at to submitted_at. The legacy step_free flag is unused in matching and new requests write zero. 28 API tests passed including existing history migration and complete English and Hindi turns. Chromium passed manual submission, chat review without checkboxes, route preview, desk actions, and synthetic audio.

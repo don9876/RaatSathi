@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS requests (
   people INTEGER NOT NULL CHECK (typeof(people)='integer' AND people BETWEEN 1 AND 8),
   group_type TEXT NOT NULL CHECK (group_type IN ('family','individual')),
   step_free INTEGER NOT NULL CHECK (step_free IN (0,1)),
-  consent_at TEXT NOT NULL,
+  submitted_at TEXT NOT NULL,
   state TEXT NOT NULL CHECK (state IN ('waiting','confirmed','exhausted','cancelled')),
   created_at TEXT NOT NULL,
   CHECK (group_type <> 'individual' OR people=1)

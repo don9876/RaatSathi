@@ -40,7 +40,7 @@ def check():
         p.click("#hint")
         expect(p.locator("#chat div").last).to_contain_text("How many")
         expect(p.locator("#review")).to_be_hidden()
-        p.fill("#phrase", "family of five with wheelchair")
+        p.fill("#phrase", "five people")
         p.click("#hint")
         expect(p.locator("#selection")).to_contain_text("NS ")
         expect(p.locator("#summary")).to_contain_text("Anand Vihar")
@@ -79,14 +79,12 @@ def check():
         p.click("#assistantTitle")
         for text, question in [
             ("Kashmere Gate family", "How many"),
-            ("चार", "step-free"),
-            ("no", "matches across Delhi"),
+            ("चार", "matches across Delhi"),
         ]:
             p.fill("#phrase", text)
             p.click("#hint")
             expect(p.locator("#chat div").last).to_contain_text(question)
-        expect(p.locator("#consent")).not_to_be_checked()
-        p.check("#consent")
+        expect(p.locator("#search input[type=checkbox]")).to_have_count(0)
         p.click("#submit")
         expect(p.locator("#status")).to_contain_text("Awaiting")
         desk = page("desk")
@@ -104,7 +102,6 @@ def check():
         p.click("#mode")
         p.select_option("#area", "AV")
         expect(p.locator("#review")).to_be_visible()
-        p.check("#consent")
         p.click("#submit")
         p.click("#cancel")
         expect(p.locator("#status")).to_contain_text("cancelled")

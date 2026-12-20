@@ -645,17 +645,6 @@
               }
             ],
             "title": "Group"
-          },
-          "step_free": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Step Free"
           }
         },
         "additionalProperties": false,
@@ -700,14 +689,6 @@
               "individual"
             ],
             "title": "Group"
-          },
-          "step_free": {
-            "type": "boolean",
-            "title": "Step Free"
-          },
-          "consent": {
-            "type": "boolean",
-            "title": "Consent"
           }
         },
         "additionalProperties": false,
@@ -715,9 +696,7 @@
         "required": [
           "area",
           "people",
-          "group",
-          "step_free",
-          "consent"
+          "group"
         ],
         "title": "Need"
       },

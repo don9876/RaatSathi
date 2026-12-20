@@ -28,7 +28,7 @@ def desk(s):
 
 
 def submit(c, k, **extra):
-    n = dict(area="SKK", people=4, group="family", step_free=False, consent=True)
+    n = dict(area="SKK", people=4, group="family")
     return c.post("/api/requests", headers=k, json=n | extra)
 
 
@@ -60,7 +60,7 @@ def test_retry(c):
 
 def test_cancel(c):
     k = key()
-    submit(c, k, step_free=True)
+    submit(c, k)
     o = inbox(c, "all")["offers"][0]
     for _ in range(2):
         assert (
@@ -99,7 +99,6 @@ def test_inputs(c):
     for bad in [
         dict(area="0,0"),
         dict(people=0),
-        dict(consent=False),
         dict(group="individual"),
     ]:
         assert submit(c, key(), **bad).status_code == 422
@@ -136,8 +135,8 @@ def test_directory(c, tmp_path, monkeypatch):
 
 def test_large_group_and_skip(c):
     k = key()
-    d = submit(c, k, area="28.6328,77.2197", people=8, step_free=True).json()
-    assert len(d["upcoming"]) == 2 and all(o["step_free"] for o in d["upcoming"])
+    d = submit(c, k, area="28.6328,77.2197", people=8).json()
+    assert len(d["upcoming"]) == 2
     url = "/api/requests/current/next/" + d["history"][0]["offer_id"]
     assert c.post(url, headers=key()).status_code == 409
     assert (
@@ -158,8 +157,7 @@ def test_conversation(c):
     memory = {}
     for text, missing in [
         ("Kashmere Gate family", "people"),
-        ("चार", "step_free"),
-        ("no", None),
+        ("चार", None),
     ]:
         d = c.post("/api/guide", json=dict(memory=memory, text=text)).json()
         assert d["ask"] == missing
@@ -221,7 +219,7 @@ def test_agent_plans_and_hands_off(c, monkeypatch):
             name, args = [
                 (
                     "plan_shelter",
-                    dict(area="KG", group="family", people=4, step_free=False),
+                    dict(area="KG", group="family", people=4),
                 ),
                 ("arrange_visits", dict(order=["161", "23", "629"])),
             ][step - 1]
@@ -250,7 +248,7 @@ def test_agent_plans_and_hands_off(c, monkeypatch):
     monkeypatch.setattr(AsyncCompletions, "create", mock)
     p = c.post(
         "/api/guide",
-        json={"text": "Family of 4, Kashmere Gate, stairs OK. Try 161 first."},
+        json={"text": "Family of 4, Kashmere Gate. Try 161 first."},
     ).json()
     assert p["reply"] == "I put NS 161 first as requested."
     assert p["mode"] == "groq" and p["arranged"] and len(calls) == 3
@@ -258,7 +256,6 @@ def test_agent_plans_and_hands_off(c, monkeypatch):
     assert not inbox(c, "all")["offers"]
     k = key()
     payload = dict(**p["memory"], preferred="161", backups=["23", "629"])
-    assert submit(c, k, **payload, consent=False).status_code == 422
     assert submit(c, k, **payload).status_code == 201
     first = inbox(c, "all")["offers"][0]
     assert first["shelter_id"] == "161"
@@ -267,7 +264,7 @@ def test_agent_plans_and_hands_off(c, monkeypatch):
 
 
 def test_same_question_follows_stock(c):
-    payload = {"text": "Family of 4 near Delhi Gate, stairs OK"}
+    payload = {"text": "Family of 4 near Delhi Gate"}
     first = c.post("/api/guide", json=payload).json()
     assert first["total"] > 3
     top = first["choices"][0]["id"]
@@ -281,9 +278,7 @@ def test_same_question_follows_stock(c):
         "/api/guide",
         json={"memory": second["memory"], "text": "Actually alone in Dwarka Mor"},
     ).json()
-    assert correction["memory"] == dict(
-        area="DW", group="individual", people=1, step_free=False
-    )
+    assert correction["memory"] == dict(area="DW", group="individual", people=1)
     unknown = c.post(
         "/api/guide", json={"text": "something unrelated", "memory": first["memory"]}
     ).json()
@@ -334,3 +329,29 @@ def test_freeform_chat(c, monkeypatch):
     ).json()
     assert d["reply"] == "A Delhi directory. Can you explain?"
     assert d["informational"] and not d["choices"]
+
+
+@pytest.mark.parametrize(
+    "text,count",
+    [
+        ("I'm alone near Anand Vihar", 1),
+        ("Kashmere Gate 4", 4),
+        ("आनंद विहार में चार लोग", 4),
+        ("family of five near Delhi Gate", 5),
+    ],
+)
+def test_complete_message_needs_no_followup(c, text, count):
+    d = c.post("/api/guide", json={"text": text}).json()
+    assert d["ask"] is None and d["choices"]
+    assert d["memory"]["people"] == count
+    assert d["memory"]["group"] == ("individual" if count == 1 else "family")
+    assert not inbox(c, "all")["offers"]
+
+
+def test_legacy_request_upgrade(c):
+    k = key()
+    original = submit(c, k).json()
+    with e.transaction() as db:
+        db.execute("alter table requests rename column submitted_at to consent_at")
+    e.init()
+    assert submit(c, k).json()["request_id"] == original["request_id"]
