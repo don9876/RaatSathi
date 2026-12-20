@@ -117,4 +117,10 @@ API callers can set `"hosted": true` when posting to `/api/draft`. The response 
 
 On a supported browser over HTTPS or localhost, expand **Speak or type your request**, select Hindi or English (India), tap **Speak** and allow microphone access. Try “सराय काले खां में चार लोगों का परिवार”. Review the transcript and tap **Suggest details**. Verify every field before consenting and sending. Cancel stops dictation. Typing remains available without microphone permission.
 
-web/voice.js uses browser speech recognition. The browser may use a remote speech service and require internet. RaatSaathi receives no audio. Only the reviewed text goes through the existing draft flow when requested. This feature does not read replies aloud or make calls.
+With AGENT_PROVIDER=groq and GROQ_API_KEY set, web/voice.js prefers MediaRecorder. Look for the Groq notice. Tap Stop or wait 30 seconds to send audio through POST /api/transcribe?language=hi (or en). Close the section while recording to discard. The server accepts WebM, MP4 or Ogg up to 4 MB and forwards the clip in memory to Groq whisper-large-v3-turbo. The app does not persist audio. Provider charges and privacy terms apply. Keep this unauthenticated endpoint on localhost. Add access controls and rate limits before public deployment.
+
+Without Groq configuration or a supported recording format, the browser may offer its own speech recognition service. Check the notice before speaking. An immediate network error can indicate that the browser cannot reach that service. Typing remains available.
+
+## Orchestration boundary
+
+The hosted Strands agents separately extract fields (intake.py) and query historical records (assistant.py). Neither receives control of a case. The requester reviews and submits. engine.py filters and ranks desks, advances offers and handles timeouts. Caretakers decide and Cedar checks authorization. There is no multi-turn planner, spoken reply, external contact or live booking. Groq transcription is independent of the chat model.

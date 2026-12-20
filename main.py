@@ -1,3 +1,5 @@
+import httpx
+from fastapi import Request
 import asyncio
 import hashlib
 import logging
@@ -133,6 +135,7 @@ def options():
     provider = assistant.provider()
     return dict(
         areas=e.SEED["areas"],
+        voice_enabled=voice_enabled(),
         agent_enabled=provider != "off",
         intake_enabled=hosted_intake_enabled(provider),
         provider=provider,
@@ -298,3 +301,45 @@ async def assisted_search(body: TextDraft):
         "Strands %s search calls=%s", name, result.get("searches", 0)
     )
     return result
+
+
+def voice_enabled():
+    return os.getenv("AGENT_PROVIDER") == "groq" and bool(os.getenv("GROQ_API_KEY"))
+
+
+@app.post("/api/transcribe")
+async def transcribe(request: Request, language: Literal["hi", "en"]):
+    if not voice_enabled():
+        raise HTTPException(503, "Groq voice is disabled.")
+    mime = request.headers.get("content-type", "").split(";")[0]
+    ext = {"audio/webm": "webm", "audio/mp4": "m4a", "audio/ogg": "ogg"}.get(mime)
+    if not ext:
+        raise HTTPException(415, "Unsupported recording format.")
+    audio = bytearray()
+    async for chunk in request.stream():
+        if len(audio) + len(chunk) > 4_000_000:
+            raise HTTPException(413, "Recording too large. Try a shorter request.")
+        audio.extend(chunk)
+    if not audio:
+        raise HTTPException(422, "Empty recording. Check your microphone.")
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            result = await client.post(
+                "https://api.groq.com/openai/v1/audio/transcriptions",
+                headers={"Authorization": "Bearer " + os.environ["GROQ_API_KEY"]},
+                files={"file": ("request." + ext, bytes(audio), mime)},
+                data={"model": "whisper-large-v3-turbo", "language": language},
+            )
+            if result.status_code in (401, 403):
+                raise HTTPException(
+                    503, "Groq access denied. Check the server API key."
+                )
+            if result.status_code == 429:
+                raise HTTPException(429, "Groq rate limit reached. Try again later.")
+            result.raise_for_status()
+            text = result.json()["text"].strip()
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+        raise HTTPException(502, "Groq transcription failed. Retry or type below.")
+    if not text:
+        raise HTTPException(422, "No speech detected.")
+    return {"text": text}

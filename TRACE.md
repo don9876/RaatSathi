@@ -128,3 +128,7 @@ Three original desks capped families at four and the 30 second timeout exhausted
 ## Request dictation
 
 Added web/voice.js to the requester only. The browser writes recognized text into the editable description and clears consent. No new API or credentials. All 17 API tests and the Chromium workflow passed. Mock speech events covered Hindi transcription, English locale selection, permission denial, cancellation and continuing to form suggestions. Real-device recognition remains unverified.
+
+## Immediate speech failure
+
+The previous browser error handler grouped network and capture failures with silence. Split these errors and added Groq recording through /api/transcribe. The original device error remains unknown. 18 API tests passed. Chromium recorded synthetic audio and submitted a nonempty clip to a mocked endpoint. Separate server test mocked the upstream Groq response. Physical mic and live Groq remain unverified. README records the orchestration boundary.

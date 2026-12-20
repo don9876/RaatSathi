@@ -301,12 +301,15 @@ if (!staff) {
   });
   form.elements.people.oninput = preview;
   preview();
-  import("./voice.js").then(({ setupVoice }) => setupVoice(form));
   let hosted = false;
   $("hint").onclick = () => suggest(hosted);
   fetch("/api/options")
     .then((res) => res.json())
-    .then(({ intake_enabled, provider }) => {
+    .catch(() => ({}))
+    .then(({ intake_enabled, provider, voice_enabled }) => {
+      import("./voice.js").then(({ setupVoice }) =>
+        setupVoice(form, voice_enabled),
+      );
       if (!intake_enabled || $("phrase").value) return;
       $("privacy").textContent =
         (provider === "groq" ? "Groq" : "Amazon Bedrock") +

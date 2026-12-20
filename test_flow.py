@@ -151,3 +151,25 @@ def test_upgrade_and_exhaustion(c):
     with e.transaction() as db:
         db.execute("update shelters set available=0")
     assert submit(c, key()).json()["state"] == "exhausted"
+
+
+def test_transcription(c, monkeypatch):
+    import httpx
+
+    path = "/api/transcribe?language=hi"
+    args = dict(content=b"test recording", headers={"Content-Type": "audio/webm"})
+    monkeypatch.setenv("AGENT_PROVIDER", "off")
+    assert c.post(path, **args).status_code == 503
+    monkeypatch.setenv("AGENT_PROVIDER", "groq")
+    monkeypatch.setenv("GROQ_API_KEY", "fixture")
+
+    async def post(self, url, **kwargs):
+        assert kwargs["files"]["file"][1] == args["content"]
+        assert kwargs["data"]["language"] == "hi"
+        return httpx.Response(
+            200, json={"text": "चार लोग"}, request=httpx.Request("POST", url)
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    assert c.post(path, **args).json() == {"text": "चार लोग"}
+    assert c.post(path, content=b"bad").status_code == 415

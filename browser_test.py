@@ -13,7 +13,12 @@ from playwright.sync_api import expect, sync_playwright
 def check():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
-            executable_path=shutil.which("chromium"), args=["--no-sandbox"]
+            executable_path=shutil.which("chromium"),
+            args=[
+                "--no-sandbox",
+                "--use-fake-device-for-media-stream",
+                "--use-fake-ui-for-media-stream",
+            ],
         )
 
         def page(path):
@@ -22,6 +27,25 @@ def check():
             assert p.evaluate("document.body.scrollWidth <= innerWidth")
             return p
 
+        voice = page("")
+        voice.route(
+            "**/api/options", lambda route: route.fulfill(json={"voice_enabled": True})
+        )
+
+        def transcript(route):
+            assert len(route.request.post_data_buffer) > 100
+            route.fulfill(json={"text": "चार लोग"})
+
+        voice.route("**/api/transcribe?language=hi", transcript)
+        voice.reload()
+        voice.click("#request > details summary")
+        voice.click("#mic")
+        expect(voice.locator("#mic")).to_have_text("Stop")
+        voice.wait_for_timeout(900)
+        voice.click("#mic")
+        expect(voice.locator("#phrase")).to_have_value("चार लोग")
+        voice.close()
+        print("Chromium fake microphone recording + mocked transcription OK")
         user = page("")
         user.add_init_script("""
             window.SpeechRecognition = class {
@@ -81,6 +105,9 @@ def check():
         expect(user.locator("#privacy")).to_be_hidden()
         user.click("#mic")
         assert user.evaluate("rec.lang") == "hi-IN"
+        user.evaluate("rec.onerror({error:'network'})")
+        expect(user.locator("#speech")).to_contain_text("unreachable")
+        user.click("#mic")
         user.evaluate("rec.onresult({results:[[{transcript:'सराय काले खां परिवार ४'}]]})")
         expect(user.locator("#phrase")).to_have_value("सराय काले खां परिवार ४")
         user.select_option("#language", "en-IN")
