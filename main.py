@@ -1,3 +1,4 @@
+import concierge
 import httpx
 from fastapi import Request
 import asyncio
@@ -16,6 +17,8 @@ from pydantic import UUID4, BaseModel, ConfigDict, Field
 import engine as e
 import assistant
 import intake
+import geography as geo
+from pydantic import field_validator
 
 
 def tick():
@@ -35,7 +38,10 @@ async def timer():
 @asynccontextmanager
 async def lifespan(app):
     ids = [d["id"] for d in e.SEED["shelters"]]
-    keys = {os.environ["DESK_KEY_" + s]: s for s in ids}
+    keys = {os.getenv("DESK_KEY_" + s) or secrets.token_hex(16): s for s in ids}
+    app.state.operator = os.getenv("OPERATOR_KEY") or secrets.token_hex(16)
+    if len(app.state.operator) < 8 or app.state.operator in keys:
+        raise ValueError("Use a distinct operator key")
     if len(keys) != len(ids) or min(map(len, keys)) < 8:
         raise ValueError("Set distinct desk keys of at least eight characters")
     app.state.keys = keys
@@ -68,7 +74,15 @@ async def no_cache(request, call_next):
 
 class Need(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    area: Literal["SKK", "AV"]
+    area: str
+    preferred: str | None = None
+
+    @field_validator("area")
+    @classmethod
+    def check(cls, v):
+        geo.origin(v)
+        return v
+
     people: int = Field(ge=1, le=8)
     group: Literal["family", "individual"]
     step_free: bool
@@ -86,6 +100,8 @@ def key(x_request_key: UUID4 | None = Header(None)):
 
 
 def desk(x_desk_key: str = Header("")):
+    if secrets.compare_digest(x_desk_key.encode(), app.state.operator.encode()):
+        return "*"
     for token, sid in app.state.keys.items():
         if secrets.compare_digest(token.encode(), x_desk_key.encode()):
             return sid
@@ -147,7 +163,9 @@ def options():
 @app.post("/api/matches")
 def preview(n: Need):
     with e.transaction() as db:
-        return e.matches(db, n.area, n.people, n.group, n.step_free)
+        return e.matches(
+            db, n.area, n.people, n.group, n.step_free, preferred=n.preferred
+        )
 
 
 @app.post("/api/requests/current/next/{oid}")
@@ -178,18 +196,23 @@ def create(n: Need, response: Response, k=Depends(key)):
     if not n.consent or (n.group == "individual" and n.people != 1):
         raise HTTPException(422, "Check group size and consent")
     with e.transaction() as db:
-        args = (n.area, n.people, n.group, n.step_free)
+        args = (n.area, n.preferred, n.people, n.group, n.step_free)
         prev = db.execute(
-            "select area,people,group_type,step_free from requests where key_hash=?",
+            "select area,preferred,people,group_type,step_free from requests where key_hash=?",
             (k,),
         ).fetchone()
         if prev:
             if tuple(prev) != args:
                 raise HTTPException(409, "Key already used")
         else:
+            if n.preferred and not any(
+                r["id"] == n.preferred
+                for r in e.matches(db, n.area, n.people, n.group, n.step_free)
+            ):
+                raise HTTPException(409, "Choose an available shelter")
             rid = secrets.token_hex(12)
             db.execute(
-                "insert into requests values(?,?,?,?,?,?,?,'waiting',?)",
+                "insert into requests values(?,?,?,?,?,?,?,?,'waiting',?)",
                 (rid, k, *args, e.now(), e.now()),
             )
             e.advance(db, rid)
@@ -211,6 +234,22 @@ def cancel(k=Depends(key)):
 
 @app.get("/api/desk")
 def inbox(s=Depends(desk)):
+    if s == "*":
+        with e.transaction() as db:
+            rows = db.execute(
+                """select o.id offer_id,o.shelter_id,s.label,s.available,r.area,r.people,r.group_type as 'group',r.step_free,o.expires_at from offers o join requests r on r.id=o.request_id join shelters s on s.id=o.shelter_id where o.state='pending' order by expires_at"""
+            )
+            return dict(
+                server_time=e.now(),
+                offers=[
+                    dict(row)
+                    for row in rows
+                    if e.allowed(row["shelter_id"], "ReadInbox", row["shelter_id"])
+                ],
+                totals=dict(
+                    db.execute("select state,count(*) from requests group by state")
+                ),
+            )
     if not e.allowed(s, "ReadInbox", s):
         raise HTTPException(403)
     with e.transaction() as db:
@@ -236,6 +275,8 @@ def act(oid: str, d: Decision, s=Depends(desk)):
         row = db.execute("select shelter_id from offers where id=?", (oid,)).fetchone()
         if not row:
             raise HTTPException(404)
+        if s == "*":
+            s = row[0]
         if not e.allowed(s, "Decide", row[0]):
             raise HTTPException(403, "Wrong desk")
         outcome = e.decide(db, oid, d.decision == "accept")
@@ -277,7 +318,7 @@ async def draft(body: IntakeDraft):
 
 @app.get("/directory", include_in_schema=False)
 def directory_page():
-    return FileResponse(e.ROOT / "web/directory.html")
+    return site()
 
 
 @app.get("/api/directory")
@@ -343,3 +384,29 @@ async def transcribe(request: Request, language: Literal["hi", "en"]):
     if not text:
         raise HTTPException(422, "No speech detected.")
     return {"text": text}
+
+
+@app.get("/api/catalog")
+def catalog():
+    with e.transaction() as db:
+        stock = {r["id"]: dict(r) for r in db.execute("select * from shelters")}
+    return dict(
+        dates=geo.REPORT["dates"],
+        records=[
+            dict(
+                **stock[str(r["code"])],
+                point=geo.POINTS.get(str(r["code"])),
+                capacity=r["capacity"],
+                night=r["night"],
+            )
+            for r in geo.REPORT["records"]
+        ],
+    )
+
+
+@app.post("/api/guide")
+async def guide(turn: concierge.Turn):
+    provider = assistant.provider()
+    return await concierge.respond(
+        turn, provider if hosted_intake_enabled(provider) else "off"
+    )

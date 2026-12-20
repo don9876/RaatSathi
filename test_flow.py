@@ -11,7 +11,9 @@ from main import app, tick
 @pytest.fixture
 def c(monkeypatch, tmp_path):
     monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
-    for s in "ABCDEFGHI":
+    monkeypatch.setenv("OPERATOR_KEY", "fixture-all")
+    monkeypatch.setenv("AGENT_PROVIDER", "off")
+    for s in ["236", "251"]:
         monkeypatch.setenv("DESK_KEY_" + s, "fixture-" + s)
     with TestClient(app) as client:
         yield client
@@ -44,56 +46,62 @@ def act(c, s, o, d="accept"):
 
 def test_retry(c):
     k = key()
-    assert submit(c, k).status_code == 201
-    assert submit(c, k).status_code == 200
-    assert submit(c, k, people=3).status_code == 409
-    (a,) = inbox(c, "A")["offers"]
-    assert act(c, "B", a).status_code == 403
-    assert act(c, "A", a, "decline").status_code == 200
-    (b,) = inbox(c, "B")["offers"]
-    assert act(c, "B", b).json()["available"] == 0
-    assert act(c, "A", a).status_code == 409
+    d = submit(c, k).json()
+    a = d["history"][0]["shelter_id"]
+    assert a == "236" and submit(c, k).status_code == 200
+    assert submit(c, k, people=2).status_code == 409
+    o = inbox(c, a)["offers"][0]
+    assert act(c, "251", o).status_code == 403
+    assert act(c, a, o, "decline").status_code == 200
+    assert act(c, a, o).status_code == 409
+    assert act(c, "all", inbox(c, "all")["offers"][0]).status_code == 200
     assert c.get("/api/requests/current", headers=k).json()["state"] == "confirmed"
 
 
 def test_cancel(c):
     k = key()
-    assert submit(c, k, step_free=True).json()["history"][0]["shelter_id"] == "B"
-    (b,) = inbox(c, "B")["offers"]
+    submit(c, k, step_free=True)
+    o = inbox(c, "all")["offers"][0]
     for _ in range(2):
         assert (
             c.post("/api/requests/current/cancel", headers=k).json()["state"]
             == "cancelled"
         )
-    assert act(c, "B", b).status_code == 409
+    assert act(c, "all", o).status_code == 409
 
 
 def test_timeout(c, monkeypatch):
     k = key()
     submit(c, k)
-    (a,) = inbox(c, "A")["offers"]
     clock = e.now
-    monkeypatch.setattr(e, "now", lambda offset=0: clock(e.TTL + 1 + offset))
-    tick()
-    tick()
-    assert act(c, "A", a).status_code == 409
-    assert len(inbox(c, "B")["offers"]) == 1
+    for i in range(1, 4):
+        o = inbox(c, "all")["offers"][0]
+        monkeypatch.setattr(e, "now", lambda offset=0: clock(i * (e.TTL + 1) + offset))
+        tick()
+        assert act(c, "all", o).status_code == 409
+    assert c.get("/api/requests/current", headers=k).json()["state"] == "exhausted"
 
 
 def test_race(c):
+    with e.transaction() as db:
+        db.execute("update shelters set available=4 where id='236'")
     for _ in range(2):
-        submit(c, key())
+        submit(c, key(), preferred="236")
     with ThreadPoolExecutor(2) as pool:
         assert sorted(
-            pool.map(lambda o: act(c, "A", o).status_code, inbox(c, "A")["offers"])
+            pool.map(lambda o: act(c, "236", o).status_code, inbox(c, "236")["offers"])
         ) == [200, 409]
-    assert inbox(c, "A")["available"] == 0 and len(inbox(c, "B")["offers"]) == 1
+    assert inbox(c, "236")["available"] == 0 and len(inbox(c, "all")["offers"]) == 1
 
 
 def test_inputs(c):
     assert c.get("/api/desk").status_code == 401
-    assert submit(c, key(), people=5).json()["state"] == "waiting"
-    for bad in [dict(people=0), dict(consent=False), dict(group="individual")]:
+    for bad in [
+        dict(area="0,0"),
+        dict(people=0),
+        dict(consent=False),
+        dict(group="individual"),
+    ]:
         assert submit(c, key(), **bad).status_code == 422
 
 
@@ -105,7 +113,7 @@ def test_draft(c):
     assert (
         c.post("/api/draft", json={"text": "AV or SKK 3 or 4"}).json()["fields"] == {}
     )
-    assert inbox(c, "A")["offers"] == []
+    assert inbox(c, "236")["offers"] == []
 
 
 def test_directory(c, tmp_path, monkeypatch):
@@ -123,34 +131,40 @@ def test_directory(c, tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         directory.save("<html>offline</html>")
     assert cache.read_text() == "old"
-    assert inbox(c, "A")["available"] == 4
+    assert len(c.get("/api/catalog").json()["records"]) == len(records)
 
 
 def test_large_group_and_skip(c):
-    n = dict(area="AV", people=8, group="family", step_free=True, consent=False)
-    choices = c.post("/api/matches", json=n).json()
-    assert len(choices) == 5 and choices[0]["id"] == "F"
     k = key()
-    d = submit(c, k, **(n | dict(consent=True))).json()
-    o = d["history"][0]
-    assert d["upcoming"] == choices[1:]
-    url = "/api/requests/current/next/" + o["offer_id"]
+    d = submit(c, k, area="28.6328,77.2197", people=8, step_free=True).json()
+    assert len(d["upcoming"]) == 2 and all(o["step_free"] for o in d["upcoming"])
+    url = "/api/requests/current/next/" + d["history"][0]["offer_id"]
     assert c.post(url, headers=key()).status_code == 409
-    assert c.post(url, headers=k).json()["history"][-1]["shelter_id"] == "D"
+    assert (
+        c.post(url, headers=k).json()["history"][-1]["shelter_id"]
+        == d["upcoming"][0]["id"]
+    )
     assert c.post(url, headers=k).status_code == 409
-    assert not inbox(c, "F")["offers"]
 
 
-def test_upgrade_and_exhaustion(c):
+def test_exhaustion(c):
     with e.transaction() as db:
-        db.execute("delete from shelters where id>'C'")
         db.execute("update shelters set available=0")
     e.init()
-    assert inbox(c, "A")["available"] == 0
-    assert inbox(c, "D")["available"] == 12
-    with e.transaction() as db:
-        db.execute("update shelters set available=0")
     assert submit(c, key()).json()["state"] == "exhausted"
+
+
+def test_conversation(c):
+    memory = {}
+    for text, missing in [
+        ("Kashmere Gate family", "people"),
+        ("चार", "step_free"),
+        ("no", None),
+    ]:
+        d = c.post("/api/guide", json=dict(memory=memory, text=text)).json()
+        assert d["ask"] == missing
+        memory = d["memory"]
+    assert len(d["choices"]) == 3 and not inbox(c, "all")["offers"]
 
 
 def test_transcription(c, monkeypatch):

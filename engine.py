@@ -1,4 +1,4 @@
-import json
+from geography import AREAS, DESKS, POINTS, distance, origin
 import logging
 import os
 import sqlite3
@@ -10,7 +10,7 @@ from uuid import uuid4
 import cedarpy
 
 ROOT = Path(__file__).parent
-SEED = json.loads((ROOT / "seed.json").read_text())
+SEED = dict(areas=AREAS, shelters=DESKS)
 POLICY = (ROOT / "desk.cedar").read_text()
 log = logging.getLogger("uvicorn.error")
 
@@ -39,7 +39,7 @@ def allowed(desk, action, target):
 
 @contextmanager
 def transaction():
-    db = sqlite3.connect(os.getenv("DB_PATH", "demo.db"))
+    db = sqlite3.connect(os.getenv("DB_PATH", "delhi.db"))
     db.row_factory = sqlite3.Row
     try:
         db.execute("PRAGMA foreign_keys=ON")
@@ -54,7 +54,7 @@ def init():
     with transaction() as db:
         db.executescript((ROOT / "schema.sql").read_text())
         db.executemany(
-            "insert into shelters values (:id,:label,:family_ok,:individual_ok,:step_free,:available,:skk_km,:av_km) on conflict(id) do nothing",
+            "insert into shelters values (:id,:label,:family_ok,:individual_ok,:step_free,:available) on conflict(id) do nothing",
             SEED["shelters"],
         )
 
@@ -70,23 +70,44 @@ if TTL < 1:
     raise ValueError("TTL must be positive")
 
 
-def matches(db, area, people, group, step_free, rid=None):
-    return [
-        dict(row)
-        for row in db.execute(
-            """select id,label,available,step_free,
-        case ? when 'SKK' then skk_km else av_km end as km
-        from shelters where available>=? and step_free>=?
-        and (case ? when 'family' then family_ok else individual_ok end)=1
-        and id not in (select shelter_id from offers where request_id=?)
-        order by km,id""",
-            (area, people, step_free, group, rid),
-        )
+def matches(db, area, people, group, step_free, rid=None, preferred=None):
+    start = origin(area)
+    rows = db.execute(
+        """select id,label,available,step_free from shelters
+    where available>=? and step_free>=?
+    and (case ? when 'family' then family_ok else individual_ok end)=1
+    and id not in (select shelter_id from offers where request_id=?)""",
+        (people, step_free, group, rid),
+    )
+    result = [
+        dict(r, point=POINTS.get(r["id"]), km=distance(start, POINTS.get(r["id"])))
+        for r in rows
     ]
+    return sorted(
+        result,
+        key=lambda r: (
+            r["id"] != preferred,
+            r["km"] is None,
+            r["km"],
+            -r["available"],
+            int(r["id"]),
+        ),
+    )
 
 
 def remaining(db, r):
-    return matches(db, r["area"], r["people"], r["group_type"], r["step_free"], r["id"])
+    tried = db.execute(
+        "select count(*) from offers where request_id=?", (r["id"],)
+    ).fetchone()[0]
+    return matches(
+        db,
+        r["area"],
+        r["people"],
+        r["group_type"],
+        r["step_free"],
+        r["id"],
+        r["preferred"],
+    )[: max(0, 3 - tried)]
 
 
 def advance(db, rid):

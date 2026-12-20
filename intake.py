@@ -35,7 +35,9 @@ def hints(text):
         if any(has(w) for w in variants.split()):
             counts.add(i)
     family = any(has(v) for v in ["family", "parivar", "parivaar", "परिवार"])
-    single = any(has(v) for v in ["individual", "alone", "akela", "अकेला"])
+    single = any(
+        has(v) for v in ["individual", "अकेली", "one person", "alone", "akela", "अकेला"]
+    )
     fields = {}
     if len(areas) == 1:
         fields["area"] = areas.pop()

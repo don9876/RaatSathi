@@ -9,15 +9,14 @@ CREATE TABLE IF NOT EXISTS shelters (
   family_ok INTEGER NOT NULL CHECK (family_ok IN (0,1)),
   individual_ok INTEGER NOT NULL CHECK (individual_ok IN (0,1)),
   step_free INTEGER NOT NULL CHECK (step_free IN (0,1)),
-  available INTEGER NOT NULL CHECK (typeof(available)='integer' AND available >= 0),
-  skk_km REAL NOT NULL CHECK (skk_km >= 0),
-  av_km REAL NOT NULL CHECK (av_km >= 0)
+  available INTEGER NOT NULL CHECK (typeof(available)='integer' AND available >= 0)
 );
 
 CREATE TABLE IF NOT EXISTS requests (
   id TEXT PRIMARY KEY NOT NULL,
   key_hash TEXT NOT NULL UNIQUE,
-  area TEXT NOT NULL CHECK (area IN ('SKK','AV')),
+  area TEXT NOT NULL,
+  preferred TEXT REFERENCES shelters(id),
   people INTEGER NOT NULL CHECK (typeof(people)='integer' AND people BETWEEN 1 AND 8),
   group_type TEXT NOT NULL CHECK (group_type IN ('family','individual')),
   step_free INTEGER NOT NULL CHECK (step_free IN (0,1)),

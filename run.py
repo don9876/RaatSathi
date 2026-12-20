@@ -9,12 +9,8 @@ if __name__ == "__main__":
     from dotenv import load_dotenv
 
     load_dotenv()
-    from engine import SEED
-
-    for desk in SEED["shelters"]:
-        s = desk["id"]
-        key = os.environ.setdefault("DESK_KEY_" + s, secrets.token_hex(6))
-        print(f"{s} · {desk['label']}   {key}", flush=True)
+    key = os.environ.setdefault("OPERATOR_KEY", secrets.token_hex(8))
+    print(f"Local caretaker console · {key}", flush=True)
     uvicorn.run(
         "main:app",
         host=os.getenv("HOST", "127.0.0.1"),

@@ -132,7 +132,9 @@ def test_groq(client, monkeypatch, hosted_intake):
                     "id": "call_1",
                     "type": "function",
                     "function": {
-                        "name": "suggest_intake" if hosted_intake else "search_directory",
+                        "name": "suggest_intake"
+                        if hosted_intake
+                        else "search_directory",
                         "arguments": (
                             '{"area":"AV","people":3,"group":"family"}'
                             if hosted_intake
