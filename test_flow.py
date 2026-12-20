@@ -1,0 +1,95 @@
+from uuid import uuid4
+from concurrent.futures import ThreadPoolExecutor
+import pytest
+from fastapi.testclient import TestClient
+from main import app, tick
+import engine as e
+
+
+@pytest.fixture
+def c(monkeypatch, tmp_path):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
+    for s in "ABC":
+        monkeypatch.setenv("DESK_KEY_" + s, "fixture-" + s)
+    with TestClient(app) as client:
+        yield client
+
+
+def key():
+    return {"X-Request-Key": str(uuid4())}
+
+
+def desk(s):
+    return {"X-Desk-Key": "fixture-" + s}
+
+
+def submit(c, k, **extra):
+    n = dict(area="SKK", people=4, group="family", step_free=False, consent=True)
+    return c.post("/api/requests", headers=k, json=n | extra)
+
+
+def inbox(c, s):
+    return c.get("/api/desk", headers=desk(s)).json()
+
+
+def act(c, s, o, d="accept"):
+    return c.post(
+        "/api/offers/" + o["offer_id"] + "/decision",
+        headers=desk(s),
+        json={"decision": d},
+    )
+
+
+def test_retry(c):
+    k = key()
+    assert submit(c, k).status_code == 201
+    assert submit(c, k).status_code == 200
+    assert submit(c, k, people=3).status_code == 409
+    (a,) = inbox(c, "A")["offers"]
+    assert act(c, "B", a).status_code == 403
+    assert act(c, "A", a, "decline").status_code == 200
+    (b,) = inbox(c, "B")["offers"]
+    assert act(c, "B", b).json()["available"] == 0
+    assert act(c, "A", a).status_code == 409
+    assert c.get("/api/requests/current", headers=k).json()["state"] == "confirmed"
+
+
+def test_cancel(c):
+    k = key()
+    assert submit(c, k, step_free=True).json()["history"][0]["shelter_id"] == "B"
+    (b,) = inbox(c, "B")["offers"]
+    for _ in range(2):
+        assert (
+            c.post("/api/requests/current/cancel", headers=k).json()["state"]
+            == "cancelled"
+        )
+    assert act(c, "B", b).status_code == 409
+
+
+def test_timeout(c, monkeypatch):
+    k = key()
+    submit(c, k)
+    (a,) = inbox(c, "A")["offers"]
+    clock = e.now
+    monkeypatch.setattr(e, "now", lambda offset=0: clock(31 + offset))
+    tick()
+    tick()
+    assert act(c, "A", a).status_code == 409
+    assert len(inbox(c, "B")["offers"]) == 1
+
+
+def test_race(c):
+    for _ in range(2):
+        submit(c, key())
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(
+            pool.map(lambda o: act(c, "A", o).status_code, inbox(c, "A")["offers"])
+        ) == [200, 409]
+    assert inbox(c, "A")["available"] == 0 and len(inbox(c, "B")["offers"]) == 1
+
+
+def test_inputs(c):
+    assert c.get("/api/desk").status_code == 401
+    assert submit(c, key(), people=5).json()["state"] == "exhausted"
+    for bad in [dict(people=0), dict(consent=False), dict(group="individual")]:
+        assert submit(c, key(), **bad).status_code == 422

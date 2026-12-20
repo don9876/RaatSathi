@@ -1,0 +1,199 @@
+import os, asyncio, hashlib, secrets, logging
+from contextlib import asynccontextmanager
+from typing import Literal
+from fastapi import FastAPI, Header, HTTPException, Response, Depends
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, ConfigDict, Field, UUID4
+import engine as e
+
+
+def tick():
+    with e.transaction() as db:
+        e.sweep(db)
+
+
+async def timer():
+    while True:
+        await asyncio.sleep(1)
+        try:
+            await asyncio.to_thread(tick)
+        except Exception:
+            logging.exception("Expiry sweep failed")
+
+
+@asynccontextmanager
+async def lifespan(app):
+    keys = {os.environ["DESK_KEY_" + s]: s for s in "ABC"}
+    if len(keys) != 3 or min(map(len, keys)) < 8:
+        raise ValueError("Set three distinct desk keys of at least eight characters")
+    app.state.keys = keys
+    e.init()
+    tick()
+    task = asyncio.create_task(timer())
+    try:
+        yield
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+app = FastAPI(title="RaatSaathi • Simulation", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=e.ROOT / "web"))
+
+
+@app.get("/", include_in_schema=False)
+@app.get("/desk", include_in_schema=False)
+def site():
+    return FileResponse(e.ROOT / "web/index.html")
+
+
+@app.middleware("http")
+async def no_cache(request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+class Need(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    area: Literal["SKK", "AV"]
+    people: int = Field(ge=1, le=8)
+    group: Literal["family", "individual"]
+    step_free: bool
+    consent: bool
+
+
+class Decision(BaseModel):
+    decision: Literal["accept", "decline"]
+
+
+def key(x_request_key: UUID4 | None = Header(None)):
+    if not x_request_key:
+        raise HTTPException(401, "Missing request key")
+    return hashlib.sha256(x_request_key.bytes).hexdigest()
+
+
+def desk(x_desk_key: str = Header("")):
+    for token, sid in app.state.keys.items():
+        if secrets.compare_digest(token.encode(), x_desk_key.encode()):
+            return sid
+    raise HTTPException(401, "Check your desk key")
+
+
+def status(db, k, cancel=False):
+    r = db.execute("select * from requests where key_hash=?", (k,)).fetchone()
+    if not r:
+        raise HTTPException(404, "Request not found")
+    if cancel and r["state"] != "cancelled":
+        if r["state"] != "waiting":
+            raise HTTPException(409, "Request already closed")
+        e.close(
+            db,
+            db.execute(
+                "select * from offers where request_id=? and state='pending'",
+                (r["id"],),
+            ).fetchone(),
+            "cancelled",
+        )
+        return status(db, k)
+    rows = db.execute(
+        """select shelter_id,label,state as outcome,created_at,expires_at,decided_at
+ from offers o join shelters s on s.id=o.shelter_id where request_id=? order by o.rowid""",
+        (r["id"],),
+    )
+    return dict(
+        request_id=r["id"],
+        state=r["state"],
+        area=r["area"],
+        people=r["people"],
+        group=r["group_type"],
+        step_free=bool(r["step_free"]),
+        server_time=e.now(),
+        history=list(map(dict, rows)),
+    )
+
+
+@app.get("/api/options")
+def options():
+    return dict(
+        areas=e.SEED["areas"],
+        agent_enabled=False,
+        poll_seconds=2,
+        offer_ttl_seconds=e.TTL,
+    )
+
+
+@app.post("/api/requests")
+def create(n: Need, response: Response, k=Depends(key)):
+    if not n.consent or (n.group == "individual" and n.people != 1):
+        raise HTTPException(422, "Check group size and consent")
+    with e.transaction() as db:
+        args = (n.area, n.people, n.group, n.step_free)
+        prev = db.execute(
+            "select area,people,group_type,step_free from requests where key_hash=?",
+            (k,),
+        ).fetchone()
+        if prev:
+            if tuple(prev) != args:
+                raise HTTPException(409, "Key already used")
+        else:
+            rid = secrets.token_hex(12)
+            db.execute(
+                "insert into requests values(?,?,?,?,?,?,?,'waiting',?)",
+                (rid, k, *args, e.now(), e.now()),
+            )
+            e.advance(db, rid)
+            response.status_code = 201
+        return status(db, k)
+
+
+@app.get("/api/requests/current")
+def current(k=Depends(key)):
+    with e.transaction() as db:
+        return status(db, k)
+
+
+@app.post("/api/requests/current/cancel")
+def cancel(k=Depends(key)):
+    with e.transaction() as db:
+        return status(db, k, True)
+
+
+@app.get("/api/desk")
+def inbox(s=Depends(desk)):
+    if not e.allowed(s, "ReadInbox", s):
+        raise HTTPException(403)
+    with e.transaction() as db:
+        info = db.execute(
+            "select label,available from shelters where id=?", (s,)
+        ).fetchone()
+        rows = db.execute(
+            """select o.id as offer_id,r.area,r.people,r.group_type as 'group',r.step_free,o.expires_at
+  from offers o join requests r on r.id=o.request_id where o.shelter_id=? and o.state='pending' order by expires_at""",
+            (s,),
+        )
+        return dict(
+            shelter_id=s,
+            **info,
+            server_time=e.now(),
+            offers=[{**r, "step_free": bool(r["step_free"])} for r in rows],
+        )
+
+
+@app.post("/api/offers/{oid}/decision")
+def act(oid: str, d: Decision, s=Depends(desk)):
+    with e.transaction() as db:
+        row = db.execute("select shelter_id from offers where id=?", (oid,)).fetchone()
+        if not row:
+            raise HTTPException(404)
+        if not e.allowed(s, "Decide", row[0]):
+            raise HTTPException(403, "Wrong desk")
+        outcome = e.decide(db, oid, d.decision == "accept")
+        remaining = db.execute(
+            "select available from shelters where id=?", (s,)
+        ).fetchone()[0]
+    # Return the conflict only after committing any fallback.
+    if outcome == "closed":
+        raise HTTPException(409, "Offer closed")
+    return dict(offer_id=oid, outcome=outcome, available=remaining)

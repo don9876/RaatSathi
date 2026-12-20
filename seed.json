@@ -1,0 +1,12 @@
+{
+  "simulation": true,
+  "areas": [
+    {"code": "SKK", "label": "Sarai Kale Khan", "aliases": ["Sarai Kale Khan", "Sarai Kale Khaan", "SKK", "सराय काले खां", "सराय काले ख़ाँ"]},
+    {"code": "AV", "label": "Anand Vihar", "aliases": ["Anand Vihar", "Anand Vihar ISBT", "AV", "आनंद विहार"]}
+  ],
+  "shelters": [
+    {"id":"A","label":"Park Desk","family_ok":true,"individual_ok":true,"step_free":false,"available":4,"skk_km":0.6,"av_km":7.0},
+    {"id":"B","label":"East Desk","family_ok":true,"individual_ok":true,"step_free":true,"available":4,"skk_km":1.5,"av_km":3.0},
+    {"id":"C","label":"Market Desk","family_ok":false,"individual_ok":true,"step_free":true,"available":2,"skk_km":0.3,"av_km":0.8}
+  ]
+}
