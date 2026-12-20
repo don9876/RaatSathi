@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RaatSaathi • Delhi</title>
+<link rel="stylesheet" href="/static/style.css">
+<header><b><span>☾</span> RaatSaathi</b><nav><a href="/">Find shelter</a><a href="/desk" target="_blank" rel="noopener">Caretaker</a></nav></header>
+<main>
+<section><small>DELHI &nbsp; / &nbsp; WINTER SUPPORT</small>
+<h1 id="heading">Find shelter <br>together.</h1>
+<p id="intro">Request space for everyone in your group. Wait for a caretaker to confirm before travelling.</p>
+<aside>Demo only · No real shelters contacted</aside>
+<p class="help">Delhi shelter helpline · <b>14461</b></p>
+</section>
+<article>
+<div id="error" role="alert"></div>
+<form id="request">
+<h2>Who needs shelter?</h2>
+<label>Nearest landmark<select name="area"><option value="SKK">Sarai Kale Khan</option><option value="AV">Anand Vihar</option></select></label>
+<div class="row"><label>Group<select name="group"><option value="family">Family</option><option value="individual">Individual</option></select></label>
+<label>People<input name="people" type="number" required min="1" max="8" value="4"></label></div>
+<label class="check"><input type="checkbox" name="step">Step-free entrance needed</label>
+<label class="check"><input type="checkbox" required name="consent">Everyone agrees to this request</label>
+<button>Send request →</button>
+</form>
+<form id="login" hidden><h2>Open your desk</h2><label>Private desk key<input name="key" type="password" required autocomplete="off" placeholder="From the local launcher"></label><button>Open inbox →</button></form>
+<div id="panel" aria-live="polite" hidden></div>
+</article>
+</main>
+<script src="/static/site.js" type="module"></script>
+</html>

@@ -1,0 +1,14 @@
+"""Local launcher. Each start generates temporary desk credentials."""
+
+import os, secrets, uvicorn
+
+if __name__ == "__main__":
+    for s in "ABC":
+        key = os.environ.setdefault("DESK_KEY_" + s, secrets.token_hex(6))
+        print(f"Desk {s}   {key}", flush=True)
+    uvicorn.run(
+        "main:app",
+        host="127.0.0.1",
+        port=int(os.getenv("PORT", "8000")),
+        access_log=False,
+    )
