@@ -66,6 +66,31 @@ def check():
         expect(directory.locator("#count")).to_contain_text("0 results")
         print("Directory lookup and history OK")
         user.click("summary")
+        expect(user.locator("#ai-hint")).to_be_hidden()
+        user.route(
+            "**/api/options",
+            lambda route: route.fulfill(json={"intake_enabled": True}),
+        )
+
+        def simulate_intake(route):
+            if route.request.post_data_json["hosted"]:
+                route.fulfill(json={"fields": {"area": "SKK", "group": "family"}})
+            else:
+                route.continue_()
+
+        user.route("**/api/draft", simulate_intake)
+        user.reload()
+        user.click("summary")
+        user.fill("#phrase", "SKK family")
+        user.check("[name=consent]")
+        user.click("#ai-hint")
+        expect(user.locator("#feedback")).to_contain_text(
+            "How many people need shelter?"
+        )
+        expect(user.locator("[name=people]")).to_have_value("")
+        expect(user.locator("[name=consent]")).not_to_be_checked()
+        expect(user.locator("#panel")).to_be_hidden()
+        print("Hosted intake UI fixture + missing fields OK")
         user.fill("#phrase", "Anand Vihar, teen log, family")
         user.click("#hint")
         expect(user.locator("[name=people]")).to_have_value("3")

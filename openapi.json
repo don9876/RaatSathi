@@ -269,7 +269,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TextDraft"
+                "$ref": "#/components/schemas/IntakeDraft"
               }
             }
           },
@@ -381,6 +381,26 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "IntakeDraft": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "hosted": {
+            "type": "boolean",
+            "title": "Hosted",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "IntakeDraft"
       },
       "Need": {
         "properties": {

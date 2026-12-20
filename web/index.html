@@ -37,7 +37,7 @@
         <h2>Who needs shelter?</h2>
         <details>
           <summary>Fill from Hindi or English text</summary>
-          <p>Offline keyword helper · Check every field.</p>
+          <p>Check every suggestion before sending the request.</p>
           <input
             id="phrase"
             maxlength="400"
@@ -46,6 +46,12 @@
           /><button class="secondary" type="button" id="hint">
             Suggest details
           </button>
+          <div id="hosted-intake" hidden>
+            <p>AI suggestions send the text to the configured provider. Use fictional details.</p>
+            <button class="secondary" type="button" id="ai-hint">
+              Suggest with AI
+            </button>
+          </div>
           <p id="feedback" role="status"></p>
         </details>
         <label

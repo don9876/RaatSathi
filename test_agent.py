@@ -14,11 +14,39 @@ def client(monkeypatch):
 def test_disabled(client):
     assert client.post("/api/assistant", json={"text": "Family SKK"}).status_code == 503
     assert client.get("/api/directory").status_code == 200
+    assert client.get("/api/options").json()["intake_enabled"] is False
+    res = client.post("/api/draft", json={"text": "Family SKK", "hosted": True})
+    assert res.status_code == 503
 
 
-def test_bedrock(client, monkeypatch):
+@pytest.mark.parametrize(
+    "path, tool_name, arguments, expected_fields",
+    [
+        (
+            "/api/assistant",
+            "search_directory",
+            dict(location="Sarai Kale Khan", family=True, people=4),
+            None,
+        ),
+        (
+            "/api/draft",
+            "suggest_intake",
+            dict(area="SKK", group="family"),
+            dict(area="SKK", group="family"),
+        ),
+        (
+            "/api/draft",
+            "suggest_intake",
+            dict(area="AV", group="individual", people=4),
+            dict(area="AV"),
+        ),
+        ("/api/draft", "suggest_intake", dict(area="SKK", people=9), {}),
+    ],
+)
+def test_bedrock(client, monkeypatch, path, tool_name, arguments, expected_fields):
     for k, v in dict(
         AGENT_PROVIDER="bedrock",
+        AGENT_INTAKE_ENABLED="1",
         MODEL_ID="amazon.nova-lite-v1:0",
         AWS_REGION="us-east-1",
         AWS_ACCESS_KEY_ID="fake",
@@ -35,8 +63,8 @@ def test_bedrock(client, monkeypatch):
             {
                 "toolUse": dict(
                     toolUseId="test123",
-                    name="search_directory",
-                    input=dict(location="Sarai Kale Khan", family=True, people=4),
+                    name=tool_name,
+                    input=arguments,
                 )
             }
             if first
@@ -50,29 +78,45 @@ def test_bedrock(client, monkeypatch):
         )
 
     monkeypatch.setattr(BaseClient, "_make_api_call", mock)
-    response = client.post("/api/assistant", json={"text": "SKK family chaar log"})
+    payload = {"text": "SKK family chaar log"}
+    if path == "/api/draft":
+        payload = {"text": "SKK family", "hosted": True}
+        assert client.get("/api/options").json()["intake_enabled"] is True
+        offline = client.post("/api/draft", json={"text": payload["text"]})
+        assert offline.json()["mode"] == "offline keywords"
+        assert not calls
+    response = client.post(path, json=payload)
     assert response.status_code == 200, response.text
     assert len(calls) == 2 and "toolResult" in str(calls[-1])
-    assert {r["code"] for r in response.json()["records"]} == {254, 255}
+    if path == "/api/draft":
+        assert response.json() == {"fields": expected_fields, "mode": "hosted"}
+    else:
+        assert {r["code"] for r in response.json()["records"]} == {254, 255}
     assert "Fabricated" not in response.text
 
 
 def test_error(client, monkeypatch):
     monkeypatch.setattr(assistant, "provider", lambda: "groq")
+    monkeypatch.setenv("AGENT_INTAKE_ENABLED", "1")
 
     async def broken(*args):
         raise RuntimeError("sensitive")
 
     monkeypatch.setattr(assistant, "answer", broken)
+    monkeypatch.setattr("intake.hosted_hints", broken)
     res = client.post("/api/assistant", json={"text": "AV"})
+    assert res.status_code == 503 and "sensitive" not in res.text
+    res = client.post("/api/draft", json={"text": "AV", "hosted": True})
     assert res.status_code == 503 and "sensitive" not in res.text
 
 
-def test_groq(client, monkeypatch):
+@pytest.mark.parametrize("hosted_intake", [False, True])
+def test_groq(client, monkeypatch, hosted_intake):
     from openai.resources.chat.completions import AsyncCompletions
     from openai.types.chat import ChatCompletion
 
     monkeypatch.setenv("AGENT_PROVIDER", "groq")
+    monkeypatch.setenv("AGENT_INTAKE_ENABLED", "1")
     monkeypatch.setenv("GROQ_API_KEY", "fake")
     monkeypatch.setenv("MODEL_ID", "fixture")
     calls = []
@@ -88,8 +132,12 @@ def test_groq(client, monkeypatch):
                     "id": "call_1",
                     "type": "function",
                     "function": {
-                        "name": "search_directory",
-                        "arguments": '{"location":"254"}',
+                        "name": "suggest_intake" if hosted_intake else "search_directory",
+                        "arguments": (
+                            '{"area":"AV","people":3,"group":"family"}'
+                            if hosted_intake
+                            else '{"location":"254"}'
+                        ),
                     },
                 }
             ]
@@ -109,6 +157,14 @@ def test_groq(client, monkeypatch):
         )
 
     monkeypatch.setattr(AsyncCompletions, "create", mock)
-    res = client.post("/api/assistant", json={"text": "NS 254"})
+    if hosted_intake:
+        res = client.post(
+            "/api/draft", json={"text": "AV teen log family", "hosted": True}
+        )
+    else:
+        res = client.post("/api/assistant", json={"text": "NS 254"})
     assert res.status_code == 200 and len(calls) == 2
-    assert res.json()["records"][0]["code"] == 254
+    if hosted_intake:
+        assert res.json()["fields"] == dict(area="AV", people=3, group="family")
+    else:
+        assert res.json()["records"][0]["code"] == 254

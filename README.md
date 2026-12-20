@@ -31,11 +31,11 @@ Stock persists in demo.db across restarts. Stop with Ctrl+C, then use a new file
 
 | File | Interface and responsibility |
 |---|---|
-| run.py | Localhost-only launcher and temporary token setup |
+| run.py | Launcher and temporary token setup. Binds to localhost by default. |
 | web/index.html, web/style.css | Responsive page for GET / and /desk |
 | web/site.js | Form review, status timeline, private per-tab keys, retry, desk decisions and polling |
 | main.py | FastAPI application, validators, startup, expiry timer, all HTTP routes |
-| intake.py | Offline keyword matching for area, counts 1–8 and group type. No external inference. |
+| intake.py | Offline keyword matching and optional Strands draft suggestions for area, group size and group type. |
 | engine.py | SQLite transaction boundaries, ranking, fallback, deadlines, policy calls and transition logs |
 | desk.cedar | AWS-originated [Cedar](https://docs.cedarpolicy.com/) checks that a caretaker owns the target shelter. [cedarpy](https://pypi.org/project/cedarpy/) is a third-party Python binding to the Rust engine. |
 | schema.sql, seed.json | Constraints and fictional fixtures based around two Delhi landmarks |
@@ -70,7 +70,7 @@ See [TRACE.md](TRACE.md) for test evidence and reproduction. The original concep
 
 Next steps in priority order
 
-1. Add optional Strands intake with validated tool outputs and questions for ambiguous fields. Keep direct form access and the existing Cedar policy. Hosted search is separate from the offline request form. Voice and automated calls remain deferred.
+1. Smoke-test Strands intake and directory search with the chosen hosted model. Verify Hindi, Hinglish, English and ambiguous prompts. Voice and automated calls remain deferred.
 2. Before a pilot, involve actual operators. Establish live capacity updates, arrivals, releases, withdrawal after confirmation and escalation. Add authenticated staff, secure transport, retention controls, rate limits, accessibility review and a privacy assessment. No real-time government inventory is assumed.
 3. For larger deployments replace the one-worker timer and SQLite with durable scheduled work and transactional storage. Validate concurrency again.
 
@@ -100,3 +100,11 @@ Open /directory. Verify the provider notice. Submit "Sarai Kale Khan mein chaar 
 POST /api/assistant accepts {"text":"NS 254"} up to 400 characters. assistant.py creates a fresh Strands agent per call. It uses nonstreaming Bedrock or the OpenAI-compatible Groq endpoint. Only search_directory is exposed. The provider receives the question and tool metadata including matching codes and count. Use synthetic inputs only. The server returns the last tool query, dates and local records, never model-generated prose. The family filter checks name text. Group size filters total capacity only. Missing tool use yields clarify. Disabled or failed requests return 503. After 25 seconds the API times out and manual filters remain usable. Never exposes a booking tool. No automatic transfer to a second provider.
 
 The hosted adapters have been exercised with simulated transport responses. Actual model access, multilingual tool selection, cost and latency still require a live smoke test. Test before recording.
+
+## Optional hosted requester intake
+
+Configure Bedrock or Groq as above, set `AGENT_INTAKE_ENABLED=1` in `.env` and restart the app. On the requester page expand **Fill from Hindi or English text** and select **Suggest with AI**. Only this button sends the description to the provider. **Suggest details** uses the offline keyword helper. Use fictional details for both flows.
+
+Try “Sarai Kale Khan mein chaar logon ki family” and review the proposed area, four people and family group. Then try “SKK family” and verify that the form asks for the group size. The tool accepts the two demo areas, groups of one to eight, and the family or individual group type. Review every field and set accessibility and consent yourself. Sending the request is a separate form action.
+
+API callers can set `"hosted": true` when posting to `/api/draft`. The response fields come from the validated Strands tool. If a provider times out or fails, use the offline helper or complete the form directly.

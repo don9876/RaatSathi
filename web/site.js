@@ -177,18 +177,25 @@ form.onsubmit = (e) => {
 };
 form.hidden = !!sessionStorage[slot];
 if (form.hidden) refresh();
-$("hint").onclick = async () => {
+async function suggest(hosted) {
   const text = $("phrase").value.trim();
   if (!text) return;
   const msg = $("feedback");
+  $("hint").disabled = $("ai-hint").disabled = true;
+  msg.textContent = "Checking your description…";
   try {
     const r = await fetch("/api/draft", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, hosted }),
+      signal: AbortSignal.timeout(27000),
     });
     if (!r.ok) throw Error();
     const { fields } = await r.json();
+    if (form.hidden || $("phrase").value.trim() !== text) {
+      msg.textContent = "";
+      return;
+    }
     const f = form.elements;
     f.consent.checked = false;
     f.area.value = fields.area || "";
@@ -196,14 +203,32 @@ $("hint").onclick = async () => {
     f.area.required = f.group.required = true;
     f.people.disabled = false;
     f.people.value = fields.people || "";
-    if (
-      fields.group === "individual" &&
-      (!fields.people || fields.people === 1)
-    )
+    if (fields.group === "individual" && fields.people === 1)
       f.group.onchange();
-    msg.textContent =
-      "Check the suggestions, fill any blanks and confirm access needs.";
+    const questions = [
+      !fields.area && "Which landmark is nearest?",
+      !fields.group && "Is this for a family or one individual?",
+      !fields.people && "How many people need shelter?",
+    ].filter(Boolean);
+    msg.textContent = questions.length
+      ? questions.join(" ") + " Fill in the missing details below."
+      : "Review the suggestions and confirm access needs.";
   } catch {
-    msg.textContent = "Helper unavailable. Fill in the form below.";
+    msg.textContent = hosted
+      ? "AI helper unavailable. Try Suggest details or fill in the form."
+      : "Helper unavailable. Fill in the form below.";
+  } finally {
+    $("hint").disabled = $("ai-hint").disabled = false;
   }
-};
+}
+
+if (!staff) {
+  $("hint").onclick = () => suggest(false);
+  $("ai-hint").onclick = () => suggest(true);
+  fetch("/api/options")
+    .then((res) => res.json())
+    .then(({ intake_enabled }) => {
+      $("hosted-intake").hidden = !intake_enabled;
+    })
+    .catch(() => {});
+}

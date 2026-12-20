@@ -13,6 +13,7 @@ from pydantic import UUID4, BaseModel, ConfigDict, Field
 
 import engine as e
 import assistant
+import intake
 
 
 def tick():
@@ -121,12 +122,18 @@ def status(db, k, cancel=False):
     )
 
 
+def hosted_intake_enabled(provider):
+    return provider != "off" and os.getenv("AGENT_INTAKE_ENABLED") == "1"
+
+
 @app.get("/api/options")
 def options():
+    provider = assistant.provider()
     return dict(
         areas=e.SEED["areas"],
-        agent_enabled=assistant.provider() != "off",
-        provider=assistant.provider(),
+        agent_enabled=provider != "off",
+        intake_enabled=hosted_intake_enabled(provider),
+        provider=provider,
         poll_seconds=2,
         offer_ttl_seconds=e.TTL,
     )
@@ -211,11 +218,27 @@ class TextDraft(BaseModel):
     text: str = Field(min_length=1, max_length=400)
 
 
-@app.post("/api/draft")
-def draft(body: TextDraft):
-    from intake import hints
+class IntakeDraft(TextDraft):
+    hosted: bool = False
 
-    return {"fields": hints(body.text), "mode": "offline keywords"}
+
+@app.post("/api/draft")
+async def draft(body: IntakeDraft):
+    if not body.hosted:
+        return {"fields": intake.hints(body.text), "mode": "offline keywords"}
+    provider = assistant.provider()
+    if not hosted_intake_enabled(provider):
+        raise HTTPException(503, "Hosted intake disabled")
+    try:
+        fields = await asyncio.wait_for(
+            intake.hosted_hints(body.text, provider), timeout=25
+        )
+    except Exception as exc:
+        logging.getLogger("uvicorn.error").warning(
+            "Intake failure %s %s", provider, type(exc).__name__
+        )
+        raise HTTPException(503, "Use the offline helper or fill in the form") from None
+    return {"fields": fields, "mode": "hosted"}
 
 
 @app.get("/directory", include_in_schema=False)
