@@ -296,6 +296,22 @@
           }
         }
       }
+    },
+    "/api/directory": {
+      "get": {
+        "summary": "Directory Data",
+        "operationId": "directory_data_api_directory_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

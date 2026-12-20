@@ -23,6 +23,14 @@ def check():
             return p
 
         user = page("")
+        directory = page("directory")
+        directory.fill("#search", "254")
+        expect(directory.locator(".card strong")).to_contain_text("Sarai Kale Khan")
+        directory.click("summary")
+        expect(directory.locator("tr")).to_have_count(7)
+        directory.fill("#search", "nonexistent locality")
+        expect(directory.locator("#count")).to_contain_text("0 results")
+        print("Directory lookup and history OK")
         user.click("summary")
         user.fill("#phrase", "Anand Vihar, teen log, family")
         user.click("#hint")

@@ -67,3 +67,9 @@ East Desk · accepted
 New request
 Automatic expiry OK
 ```
+
+## Delhi directory increment
+
+Parsed the saved public DUSIB report and checked all 383 unique records against the published totals. Nightly sums for 13–19 December 2026 were 6194, 6494, 6746, 6961, 6933, 6169 and 4285. NS 254 and 255 reported 47 and 83 respectively on the final night. No map coordinates in either sample detail page. The parser projects only public listing fields.
+API tests passed (7 including the new invalid-import and isolation check). Mobile Chromium initially found horizontal overflow at 390px on the directory. Capped the article at its container width.
+Numeric queries initially matched numbers in unrelated addresses. Switched digits-only queries to exact NS code matching. Final Chromium run passed directory lookup, seven history rows, empty results, form helper, decline, acceptance and expiry.

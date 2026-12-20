@@ -75,3 +75,11 @@ Next steps in priority order
 3. For larger deployments replace the one-worker timer and SQLite with durable scheduled work and transactional storage. Validate concurrency again.
 
 The [Delhi shelter directory](https://delhishelterboard.in/main/?page_id=3346) is the source of the Delhi control room number. Do not call it for testing. The [event rules](https://www.wemakedevs.org/aws/winter/rules) require a public repository and disclosure of AI tools. Development assistance used OpenAI Codex. No public release is performed here.
+
+## Real Delhi directory (read-only)
+
+Open [the directory](http://127.0.0.1:8000/directory) or follow the link from the demo. Try Sarai Kale Khan, then compare NS 254 and 255. Expand Nightly occupancy for seven dates. The family checkbox searches the listing text only. It cannot establish eligibility. The name filter uses substrings so try a shorter spelling if needed.
+
+GET /api/directory serves directory.json. Source: [DUSIB occupancy report](https://delhishelterboard.in/occupancy-report/), retrieved 20 December 2026. Snapshot covers 13–19 December 2026. The records include code, location label, listed capacity and reported nightly occupancy. Unknown values remain null. No staff contacts or real reservations. Reported counts cannot guarantee current space. The demo desks remain separate.
+
+Run `python directory.py` manually with network access to replace the snapshot from one public report. It validates date structure, field counts and unique IDs before replacing the file. Check updated dates, row count and nightly sums against the source before sharing any refresh. HTML changes may require editing parse(). No automatic crawling. Precise locations, map search and hosted model calls are deferred. Sample detail pages 254 and 255 lacked coordinates.

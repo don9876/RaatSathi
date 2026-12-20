@@ -214,3 +214,13 @@ def draft(body: TextDraft):
     from intake import hints
 
     return {"fields": hints(body.text), "mode": "offline keywords"}
+
+
+@app.get("/directory", include_in_schema=False)
+def directory_page():
+    return FileResponse(e.ROOT / "web/directory.html")
+
+
+@app.get("/api/directory")
+def directory_data():
+    return FileResponse(e.ROOT / "directory.json", media_type="application/json")

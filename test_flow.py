@@ -106,3 +106,21 @@ def test_draft(c):
         c.post("/api/draft", json={"text": "AV or SKK 3 or 4"}).json()["fields"] == {}
     )
     assert inbox(c, "A")["offers"] == []
+
+
+def test_directory(c, tmp_path, monkeypatch):
+    import directory
+
+    records = c.get("/api/directory").json()["records"]
+    assert len(records) >= 100
+    assert all(
+        set(r) == {"code", "name", "capacity", "night"} and len(r["night"]) == 7
+        for r in records
+    )
+    cache = tmp_path / "cache.json"
+    cache.write_text("old")
+    monkeypatch.setattr(directory, "CACHE", cache)
+    with pytest.raises(ValueError):
+        directory.save("<html>offline</html>")
+    assert cache.read_text() == "old"
+    assert inbox(c, "A")["available"] == 4
