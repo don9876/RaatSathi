@@ -6,6 +6,9 @@ import secrets
 import uvicorn
 
 if __name__ == "__main__":
+    from dotenv import load_dotenv
+
+    load_dotenv()
     for s in "ABC":
         key = os.environ.setdefault("DESK_KEY_" + s, secrets.token_hex(6))
         print(f"Desk {s}   {key}", flush=True)

@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import UUID4, BaseModel, ConfigDict, Field
 
 import engine as e
+import assistant
 
 
 def tick():
@@ -124,7 +125,8 @@ def status(db, k, cancel=False):
 def options():
     return dict(
         areas=e.SEED["areas"],
-        agent_enabled=False,
+        agent_enabled=assistant.provider() != "off",
+        provider=assistant.provider(),
         poll_seconds=2,
         offer_ttl_seconds=e.TTL,
     )
@@ -224,3 +226,21 @@ def directory_page():
 @app.get("/api/directory")
 def directory_data():
     return FileResponse(e.ROOT / "directory.json", media_type="application/json")
+
+
+@app.post("/api/assistant")
+async def assisted_search(body: TextDraft):
+    name = assistant.provider()
+    if name == "off":
+        raise HTTPException(503, "Hosted search disabled")
+    try:
+        result = await asyncio.wait_for(assistant.answer(body.text, name), timeout=25)
+    except Exception as exc:
+        logging.getLogger("uvicorn.error").warning(
+            "Search failure %s %s", name, type(exc).__name__
+        )
+        raise HTTPException(503, "Use manual search") from None
+    logging.getLogger("uvicorn.error").info(
+        "Strands %s search calls=%s", name, result.get("searches", 0)
+    )
+    return result

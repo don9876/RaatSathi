@@ -4,3 +4,7 @@ httpx==0.29.0
 pydantic==2.14.4
 pytest==9.2.0
 uvicorn==0.58.0
+httpx2==2.18.1
+openai==3.74.1
+python-dotenv==1.2.4
+strands-agents[openai]==1.70.0
