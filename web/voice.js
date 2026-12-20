@@ -12,13 +12,6 @@ export function setupVoice(form, groq) {
     );
   const voice = document.getElementById("voice");
   if ((!format && !Speech) || !window.isSecureContext) return;
-  voice.querySelector("p").textContent = format
-    ? hindi
-      ? "ऑनलाइन रिकॉर्डिंग · 30 सेकंड तक"
-      : "Online transcription · 30s max"
-    : hindi
-      ? "ब्राउज़र ऑडियो ऑनलाइन भेज सकता है।"
-      : "Your browser may send audio online.";
   voice.ontoggle = () => {
     if (!voice.open && active) finish();
   };

@@ -149,7 +149,6 @@ h3 {
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-#legend,
 p,
 footer,
 #mapnote,
@@ -609,8 +608,27 @@ footer span {
 footer {
   justify-content: space-between;
 }
-#legend:empty {
-  display: none;
+#assistant #hint[aria-busy] {
+  position: relative;
+  color: transparent;
+}
+#hint[aria-busy]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--pine);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hint[aria-busy]::after { animation: none; }
 }
 #summary[hidden] + #selection {
   border: 0;

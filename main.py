@@ -309,10 +309,7 @@ async def draft(body: IntakeDraft):
         fields = await asyncio.wait_for(
             intake.hosted_hints(body.text, provider), timeout=25
         )
-    except Exception as exc:
-        logging.getLogger("uvicorn.error").warning(
-            "Intake failure %s %s", provider, type(exc).__name__
-        )
+    except Exception:
         raise HTTPException(503, "Use the offline helper or fill in the form") from None
     return {"fields": fields, "mode": "hosted"}
 
@@ -334,14 +331,8 @@ async def assisted_search(body: TextDraft):
         raise HTTPException(503, "Hosted search disabled")
     try:
         result = await asyncio.wait_for(assistant.answer(body.text, name), timeout=25)
-    except Exception as exc:
-        logging.getLogger("uvicorn.error").warning(
-            "Search failure %s %s", name, type(exc).__name__
-        )
+    except Exception:
         raise HTTPException(503, "Use manual search") from None
-    logging.getLogger("uvicorn.error").info(
-        "Strands %s search calls=%s", name, result.get("searches", 0)
-    )
     return result
 
 

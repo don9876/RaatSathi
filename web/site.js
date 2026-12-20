@@ -168,7 +168,6 @@ function overview() {
   );
   $("resultTitle").textContent =
     points.length + t(" mapped shelters", " आश्रय नक्शे पर");
-  $("legend").textContent = "";
 }
 
 let proposal = [];
@@ -393,7 +392,6 @@ async function refresh(order = []) {
     return;
   }
   $("filter").hidden = false;
-  put("legend", "Straight-line distances", "सीधी दूरी");
   proposal = Array.isArray(order) ? order : [];
   const version = ++rev;
   $("submit").disabled = true;
@@ -677,7 +675,8 @@ function guide() {
     $("mode").disabled = $("hint").disabled = $("clear").disabled = true;
     $("review").hidden = true;
     $("speech").textContent = "";
-    put("feedback", "Checking…", "जाँच रहे हैं…");
+    $("feedback").textContent = "";
+    $("hint").setAttribute("aria-busy", "true");
     try {
       const d = await api("guide", {
         memory,
@@ -755,6 +754,7 @@ function guide() {
       $("feedback").textContent = "";
       $("phrase").value = text;
     } finally {
+      $("hint").removeAttribute("aria-busy");
       $("mode").disabled = $("hint").disabled = $("clear").disabled = false;
     }
   };

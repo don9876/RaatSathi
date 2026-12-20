@@ -1,6 +1,6 @@
 """State is passed as structured fields. Tools cannot write offers."""
 
-import asyncio, json, logging
+import asyncio, json
 from typing import Literal
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 import engine, assistant, intake, geography
@@ -58,10 +58,9 @@ async def respond(turn, provider):
     if provider != "off":
         try:
             return await asyncio.wait_for(hosted(previous, turn, provider), timeout=22)
-        except Exception as exc:
-            logging.getLogger("uvicorn.error").warning(
-                "Guide unavailable (%s)", type(exc).__name__
-            )
+        except Exception:
+            # The caller can still search using local landmark and count matching.
+            pass
     if not local:
         return dict(
             memory=previous,

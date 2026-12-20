@@ -29,7 +29,7 @@ def check():
             p.goto("http://127.0.0.1:8177/" + path)
             p.wait_for_selector("#app:not([hidden]),#desk:not([hidden])")
             assert p.evaluate("document.body.scrollWidth<=innerWidth")
-            expect(p.locator("#scope, #privacy, #queryStatus")).to_have_count(0)
+            expect(p.locator("#scope, #privacy, #queryStatus, #legend, #voice p")).to_have_count(0)
             return p
 
         p = page()
@@ -165,7 +165,7 @@ def check():
         voice.click("#mic")
         expect(voice.locator("#phrase")).to_have_value("चार लोग")
         assert not errors, errors
-        print("Chromium microphone and mocked Groq response OK")
+        print("Voice input OK")
         b.close()
 
 
