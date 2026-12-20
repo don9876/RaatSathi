@@ -10,20 +10,18 @@ export function setupVoice(form, groq) {
     ["audio/webm", "audio/mp4", "audio/ogg"].find((type) =>
       MediaRecorder.isTypeSupported(type),
     );
-  if (hindi)
-    document.querySelector("#voice p").textContent =
-      "ब्राउज़र ऑडियो को अपनी वॉइस सेवा पर भेज सकता है। निजी जानकारी न दें।";
-  if (format)
-    document.querySelector("#voice p").textContent = hindi
-      ? "वॉइस सेवा को अधिकतम 30 सेकंड की आवाज़ भेजी जाएगी। रिकॉर्डिंग रद्द करने के लिए यह भाग बंद करें।"
-      : "A speech service processes up to 30 seconds of audio. Close this section to discard before upload.";
-  if ((!format && !Speech) || !window.isSecureContext) {
-    document.getElementById("voice").hidden = true;
-    status.textContent = hindi
-      ? "आवाज़ उपलब्ध नहीं। HTTPS या localhost पर Chrome आज़माएँ।"
-      : "Voice unavailable here. Try Chrome on HTTPS or localhost.";
-    return;
-  }
+  const voice = document.getElementById("voice");
+  if ((!format && !Speech) || !window.isSecureContext) return;
+  voice.querySelector("p").textContent = format
+    ? hindi
+      ? "ऑनलाइन रिकॉर्डिंग · 30 सेकंड तक"
+      : "Online transcription · 30s max"
+    : hindi
+      ? "ब्राउज़र ऑडियो ऑनलाइन भेज सकता है।"
+      : "Your browser may send audio online.";
+  voice.ontoggle = () => {
+    if (!voice.open && active) finish();
+  };
   const { mic, phrase, language, hint } = form.elements;
   const submit = form.querySelector('[type="submit"]');
   let active;
@@ -44,11 +42,9 @@ export function setupVoice(form, groq) {
       return finish(hindi ? "छोटा संदेश बोलें।" : "Try a shorter request.");
     phrase.value = text;
     form.elements.consent.checked = false;
-    finish(
-      hindi
-        ? "लिखा हुआ जाँचकर जवाब भेजें।"
-        : "Check the text, then send your reply.",
-    );
+    finish();
+    voice.open = false;
+    phrase.focus();
   }
   async function record() {
     let stream, recorder, timer;

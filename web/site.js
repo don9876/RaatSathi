@@ -98,12 +98,7 @@ async function inbox(action, id) {
             `<section class="card"><div class="event"><b>NS ${o.shelter_id || d.shelter_id} · ${esc(o.label || d.label)}</b><b>${clock(o.expires_at, d.server_time)}</b></div><h3>${o.group === "family" ? t("Family", "परिवार") : t("Individual", "व्यक्ति")} · ${describe(o)}</h3><span>${o.available ?? d.available} ${t("places available", "स्थान उपलब्ध")}</span><div class="row"><button data-act="accept" data-id="${o.offer_id}" class="primary">${t("Accept", "स्वीकार करें")}</button><button data-act="decline" data-id="${o.offer_id}">${t("Decline", "अस्वीकार")}</button></div></section>`,
         )
         .join("") ||
-        "<p>" +
-          t(
-            "No pending requests. This inbox refreshes automatically.",
-            "अभी कोई अनुरोध नहीं है। सूची अपने आप अपडेट होगी।",
-          ) +
-          "</p>");
+        "<p>" + t("No pending requests.", "कोई अनुरोध नहीं।") + "</p>");
     $("login").hidden = true;
     $("logout").hidden = false;
   } catch (e) {
@@ -171,15 +166,11 @@ function overview() {
       .on("click", () => detail(r.id));
   map.fitBounds(
     points.map((r) => r.point),
-    { padding: [15, 15] },
+    { padding: [15, 15], animate: false },
   );
   $("resultTitle").textContent =
     points.length + t(" mapped shelters", " आश्रय नक्शे पर");
-  put(
-    "legend",
-    "Delhi overview · Matches appear after you share your needs.",
-    "दिल्ली का नक्शा · जानकारी देने पर विकल्प दिखेंगे।",
-  );
+  $("legend").textContent = "";
 }
 
 let proposal = [];
@@ -321,7 +312,7 @@ function draw(fit = false) {
     marker.bindTooltip(esc(r.label));
     marker.on("click", () => detail(r.id));
   }
-  if (fit) map.fitBounds(coords, { padding: [50, 50], maxZoom: 15 });
+  if (fit) map.fitBounds(coords, { padding: [50, 50], maxZoom: 15, animate: false });
 }
 function distance(r) {
   return r.km == null
@@ -354,6 +345,7 @@ function cards() {
     } else if (!selected && !q && !subset) {
       selected = matches.find((r) => r.eligible);
     }
+    $("summary").hidden = !chatting;
     $("selection").innerHTML = selected
       ? t("First choice", "पहला विकल्प") +
         " · NS " +
@@ -383,7 +375,7 @@ function cards() {
       .slice(0, limit)
       .map(
         (r, i) =>
-          `<article class="card ${selected?.id === r.id ? "selected" : ""}"><div class="row"><span class="badge">${i + 1} · NS ${r.id}</span><b>${r.km != null ? distance(r) : r.point ? t("Mapped", "मानचित्र पर") : distance(r)}</b></div><h3>${esc(r.label)}</h3><span class="tag">${r.available} ${t("places", "स्थान")}${r.step_free ? t(" · Step-free", " · बिना सीढ़ी") : ""}</span><div class="row"><button data-info="${r.id}">${t("Details", "विवरण")}</button>${!active && r.eligible && r.id !== selected?.id ? `<button data-use="${r.id}">${t("Choose", "चुनें")}</button>` : ""}${!r.eligible ? "<small>" + (origin ? t("Outside criteria", "अनुपयुक्त") : t("Choose a start", "स्थान चुनें")) + "</small>" : ""}</div></article>`,
+          `<article class="card ${selected?.id === r.id ? "selected" : ""}"><div class="row"><span class="badge">${i + 1} · NS ${r.id}</span><b>${r.km != null ? distance(r) : r.point ? t("Mapped", "मानचित्र पर") : distance(r)}</b></div><h3>${esc(r.label)}</h3><span class="tag">${r.available} ${t("places", "स्थान")}${r.step_free ? t(" · Step-free", " · बिना सीढ़ी") : ""}</span><div class="row"><button data-info="${r.id}">${t("Details", "विवरण")}</button>${!active && r.eligible && r.id !== selected?.id ? `<button data-use="${r.id}">${t("Choose", "चुनें")}</button>` : ""}${!r.eligible && origin ? "<small>" + t("Outside criteria", "अनुपयुक्त") + "</small>" : ""}</div></article>`,
       )
       .join("") ||
     "<p>" +
@@ -407,8 +399,8 @@ async function refresh(order = []) {
   $("filter").hidden = false;
   put(
     "legend",
-    "Straight-line distances · Blue start · Gold choice · Access and places simulated",
-    "सीधी दूरी · नीला प्रारंभ · सुनहरा चयन · पहुँच व उपलब्धता काल्पनिक",
+    "Straight-line distances · Simulated access",
+    "सीधी दूरी · काल्पनिक सुविधाएँ",
   );
   proposal = Array.isArray(order) ? order : [];
   const version = ++rev;
@@ -440,8 +432,9 @@ async function refresh(order = []) {
       );
     selected = matches.find((r) => r.eligible);
     limit = 8;
-    draw(true);
+    origin = startPoint(n.area);
     cards();
+    draw(true);
   } catch (e) {
     warn(e.message);
   }
@@ -611,23 +604,17 @@ function guide() {
   put("assistantTitle", "Ask Saathi", "साथी से पूछें");
   put(
     "privacy",
-    opt.intake_enabled
-      ? "Replies use an online service. Omit personal details."
-      : "Keyword mode · use short phrases.",
-    opt.intake_enabled
-      ? "ऑनलाइन सेवा · निजी जानकारी न दें।"
-      : "छोटे वाक्य लिखें।",
+    opt.intake_enabled ? "Online chat · Omit personal details" : "Keyword mode",
+    opt.intake_enabled ? "ऑनलाइन सेवा · निजी जानकारी न दें।" : "शब्द मिलान",
   );
   put("clear", "Start over", "फिर से शुरू करें");
   put("listen", "Read aloud", "सुनें");
-  $("phrase").placeholder = t(
-    "Tell Saathi what you need…",
-    "अपनी ज़रूरत बताएं…",
-  );
+  $("phrase").placeholder = t("Your message…", "अपनी ज़रूरत बताएं…");
   $("phrase").ariaLabel = t("Your reply", "जवाब");
   $("hint").ariaLabel = t("Send reply", "जवाब भेजें");
   $("language").value = hi ? "hi-IN" : "en-IN";
   put("mic", "Speak", "बोलें");
+  put("voiceTitle", "Voice input", "आवाज़ से लिखें");
   setupVoice(form, opt.voice_enabled);
   let history = [],
     memory = {},
@@ -660,12 +647,13 @@ function guide() {
     $("step").checked = false;
     $("area").value = "";
     group("individual", 1);
+    $("tools").hidden = true;
     $("chat").replaceChildren();
     $("phrase").value = "";
     $("feedback").textContent = "";
     say(
       t(
-        "Where in Delhi are you, and who needs shelter?",
+        "Where in Delhi? Who needs shelter?",
         "आप दिल्ली में कहाँ हैं और किसे आश्रय चाहिए?",
       ),
     );
@@ -675,9 +663,7 @@ function guide() {
     $("mode").hidden = !chatting;
     $("manual").hidden = chatting;
     $("assistant").open = chatting;
-    $("mode").textContent = chatting
-      ? t("Use manual search", "फ़ॉर्म से खोजें")
-      : t("Ask Saathi instead", "साथी से पूछें");
+    put("mode", "Manual search", "फ़ॉर्म से खोजें");
     $("consent").checked = false;
   }
   mode();
@@ -708,6 +694,7 @@ function guide() {
   $("hint").onclick = async () => {
     const text = $("phrase").value.trim();
     if (!text) return $("phrase").focus();
+    $("tools").hidden = false;
     say(text, true);
     $("phrase").value = "";
     $("mode").disabled = $("hint").disabled = $("clear").disabled = true;
@@ -803,7 +790,7 @@ async function requester() {
   catalog = await api("catalog");
   byId = Object.fromEntries(catalog.records.map((r) => [r.id, r]));
   $("app").hidden = false;
-  put("kicker", "Delhi  /  Night shelters", "दिल्ली  /  रैन बसेरे");
+
   put(
     "title",
     directory ? "Shelter directory" : "Find shelter tonight",
@@ -811,8 +798,8 @@ async function requester() {
   );
   put(
     "scope",
-    "Availability and responses are simulated. No beds are reserved.",
-    "उपलब्धता और उत्तर काल्पनिक हैं। वास्तविक बुकिंग नहीं होती।",
+    "Simulated availability · No reservations",
+    "काल्पनिक उपलब्धता · बुकिंग नहीं होती",
   );
   put("areaTitle", "Starting landmark", "प्रस्थान स्थान");
   put("pin", "＋ Set start on map", "＋ नक्शे पर चुनें");
@@ -823,22 +810,9 @@ async function requester() {
   put("stepText", "Step-free entrance", "बिना सीढ़ी का प्रवेश");
   put("consentText", "I have everyone’s consent", "सभी की सहमति है");
   put("submit", "Send request →", "अनुरोध भेजें →");
-  put(
-    "rule",
-    "Up to 3 desks · " + opt.offer_ttl_seconds / 60 + " min each",
-    "अधिकतम 3 आश्रय · " + opt.offer_ttl_seconds / 60 + " मिनट प्रति आश्रय",
-  );
-  put(
-    "legend",
-    "Straight-line distances · Blue start · Gold choice · Access and places simulated",
-    "सीधी दूरी · नीला प्रारंभ · सुनहरा चयन · पहुँच व उपलब्धता काल्पनिक",
-  );
   put("more", "Show more", "और दिखाएँ");
   put("fit", "Recenter", "केंद्र पर जाएँ");
-  $("filter").placeholder = t(
-    "Filter by name or NS code",
-    "नाम या कोड से खोजें",
-  );
+  $("filter").placeholder = t("Name or NS code", "नाम या कोड से खोजें");
   $("area").add(new Option(t("Choose a landmark", "स्थान चुनें"), ""));
   for (const a of opt.areas)
     $("area").add(new Option(areaLabel(a.code), a.code));
@@ -900,25 +874,10 @@ async function requester() {
   put("locate", "Search places", "स्थान खोजें");
 
   if (directory) {
-    $("stats").hidden = false;
-    $("stats").innerHTML = [
-      [catalog.records.length, t("DUSIB records", "आश्रय")],
-      [
-        catalog.records.filter((r) => r.point).length,
-        t("Mapped sites", "स्थान सहित"),
-      ],
-      [catalog.dates.length, t("Nights of data", "रातों के आँकड़े")],
-    ]
-      .map(([v, k]) => `<div><strong>${v}</strong>${k}</div>`)
-      .join("");
     if (opt.agent_enabled) {
       $("directorySearch").hidden = false;
       put("natural", "Search by description", "विवरण खोजें");
-      put(
-        "queryStatus",
-        "Enter a locality and group above. Omit personal details.",
-        "ऊपर स्थान और समूह लिखें। निजी जानकारी न दें।",
-      );
+      put("queryStatus", "Omit personal details", "निजी जानकारी न दें।");
       $("natural").onclick = async () => {
         const text = $("filter").value.trim();
         if (!text) return $("filter").focus();
@@ -932,11 +891,7 @@ async function requester() {
           limit = 8;
           cards();
           if (origin) draw(true);
-          put(
-            "queryStatus",
-            "Listed capacity only. Edit to clear.",
-            "केवल दर्ज क्षमता। बदलने के लिए लिखें।",
-          );
+          put("queryStatus", "Listed capacity only", "केवल दर्ज क्षमता");
         } catch {
           warn(t("Use the name or code filter", "नाम या कोड से खोजें"));
         } finally {

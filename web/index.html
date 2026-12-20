@@ -34,7 +34,6 @@
       <div id="app" hidden>
         <div class="heading">
           <div>
-            <div class="kicker" id="kicker"></div>
             <h1 id="title"></h1>
           </div>
           <span id="scope"></span>
@@ -46,7 +45,8 @@
                 <summary id="assistantTitle"></summary>
                 <div id="chat" role="log" aria-live="polite"></div>
                 <p id="privacy"></p>
-                <div id="voice" hidden>
+                <details id="voice" hidden>
+                  <summary id="voiceTitle"></summary>
                   <div class="row">
                     <select id="language" aria-label="Voice language">
                       <option value="hi-IN">हिन्दी</option>
@@ -54,7 +54,7 @@
                     ><button id="mic" type="button"></button>
                   </div>
                   <p></p>
-                </div>
+                </details>
                 <p id="speech" role="status"></p>
                 <div class="row">
                   <input
@@ -64,7 +64,7 @@
                   /><button type="button" id="hint">↑</button>
                 </div>
                 <p id="feedback" role="status"></p>
-                <div class="row">
+                <div class="row" id="tools" hidden>
                   <button type="button" id="listen"></button
                   ><button type="button" id="clear"></button>
                 </div>
@@ -113,13 +113,11 @@
                   ></span
                 ></label>
                 <button class="primary" type="submit" id="submit"></button>
-                <p id="rule"></p>
               </section>
             </form>
             <section id="status" class="panel" hidden></section>
           </aside>
           <div class="content">
-            <section id="stats" hidden></section>
             <div class="mapbox">
               <div id="map"></div>
               <button id="fit"></button><span id="mapnote"></span>
@@ -140,8 +138,7 @@
       </div>
       <div id="desk" hidden></div>
       <footer>
-        <span>RaatSaathi · Delhi</span
-        ><a
+        <a
           href="https://delhishelterboard.in/occupancy-report/"
           target="_blank"
           rel="noopener"

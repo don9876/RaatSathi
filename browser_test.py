@@ -32,6 +32,7 @@ def check():
             return p
 
         p = page()
+        expect(p.locator("#tools")).to_be_hidden()
         expect(p.locator("#manual")).to_be_hidden()
         expect(p.locator("#review")).to_be_hidden()
         expect(p.locator("#cards article")).to_have_count(0)
@@ -46,6 +47,7 @@ def check():
         expect(p.locator("#summary")).to_contain_text("5 people")
         expect(p.locator("#cards article").first).to_contain_text(" km")
         if os.getenv("ONLINE_MAP"):
+            expect(p.locator(".pin.chosen")).to_be_in_viewport()
             p.wait_for_timeout(1700)
             p.screenshot(path="delhi.png")
         p.click("#clear")
@@ -157,6 +159,7 @@ def check():
         voice.route("**/api/transcribe?language=hi", transcribe)
         voice.reload()
 
+        voice.click("#voiceTitle")
         voice.select_option("#language", "hi-IN")
         voice.click("#mic")
         expect(voice.locator("#mic")).to_have_text("Stop")

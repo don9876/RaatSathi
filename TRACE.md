@@ -148,3 +148,8 @@ Started from b0e8781 in a separate worktree. Earlier entries describe the origin
 The previous prompt requested OK and the client ignored model prose. The client also ranked a default family of four at Kashmere Gate before intake. Removed the prefilled search, opened chat first, separated manual controls, retained consent and added recent exchanges to hosted turns. The client now renders the hosted reply as text. Only validated tool results affect requests. The offline parser has explicit prompts and uses the same stock query. Provider branding removed from user-facing copy.
 
 23 API tests passed. Model transport was mocked for free-form history and the two-tool order. A repeated request against changed inventory produced a new top candidate. Chromium exercised the empty initial state, changes of location, manual search, chat-only review, decision flow, reset, a supplied free-form reply, and voice capture with synthetic audio. Live model access remains unverified. Simulated stock initialization and the three-attempt policy are still intentional.
+
+## Compact interface
+
+Removed redundant overview and directory captions, summary tiles and repeated manual selections. Collapsed voice options and deferred secondary chat actions until the first turn. Kept consent, simulation limits, voice privacy and the Delhi helpline. 23 API tests passed. Chromium checked chat and manual input, directory, Hindi, voice capture, desk decisions and the walking route.
+Map regression check found a stale list before rendering. The app now filters cards before drawing current markers. The online browser run asserts the selected pin is in view.

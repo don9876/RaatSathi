@@ -186,24 +186,24 @@ dialog,
   position: relative;
   overflow: hidden;
 }
-#assistant summary {
+#assistant > summary {
   font-size: 18px;
   list-style: none;
   display: flex;
   align-items: center;
   gap: 12px;
 }
-#assistant summary:before {
+#assistant > summary:before {
   content: "✦";
   color: #ffda8e;
   font-size: 26px;
   line-height: 1;
 }
-#assistant summary:after {
+#assistant > summary:after {
   content: "+";
   margin-left: auto;
 }
-#assistant[open] summary:after {
+#assistant[open] > summary:after {
   content: "−";
 }
 #assistant .row,
@@ -587,25 +587,6 @@ footer span {
   width: 100%;
   font-size: 13px;
 }
-#stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin-bottom: 16px;
-  gap: 12px;
-}
-#stats div {
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 14px 18px;
-  font-size: 13px;
-  color: var(--dim);
-}
-#stats strong {
-  font-size: 25px;
-  display: block;
-  color: var(--pine);
-}
 #directorySearch {
   font-size: 13px;
   color: var(--dim);
@@ -614,15 +595,6 @@ footer span {
 #natural {
   color: var(--teal);
   margin: 0 8px 6px 0;
-}
-@media (max-width: 760px) {
-  #stats {
-    gap: 6px;
-  }
-  #stats div {
-    font-size: 12px;
-    padding: 10px;
-  }
 }
 #summary {
   font-weight: 700;
@@ -646,4 +618,27 @@ footer span {
 }
 #manual {
   margin-bottom: 14px;
+}
+
+#voice summary {
+  font-size: 13px;
+  margin-top: 10px;
+  color: #faf6eb;
+}
+#assistant #tools button {
+  border: none;
+  background: none;
+  padding: 4px 0;
+  font-size: 13px;
+}
+#tools,
+footer {
+  justify-content: space-between;
+}
+#legend:empty {
+  display: none;
+}
+#summary[hidden] + #selection {
+  border: 0;
+  padding-top: 0;
 }
