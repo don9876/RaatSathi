@@ -99,7 +99,7 @@ def remaining(db, r):
     tried = db.execute(
         "select count(*) from offers where request_id=?", (r["id"],)
     ).fetchone()[0]
-    return matches(
+    ranked = matches(
         db,
         r["area"],
         r["people"],
@@ -107,7 +107,12 @@ def remaining(db, r):
         r["step_free"],
         r["id"],
         r["preferred"],
-    )[: max(0, 3 - tried)]
+    )
+    requested = [r["preferred"], *r["backups"].split(",")]
+    ranked.sort(
+        key=lambda item: requested.index(item["id"]) if item["id"] in requested else 4
+    )
+    return ranked[: max(0, 3 - tried)]
 
 
 def advance(db, rid):

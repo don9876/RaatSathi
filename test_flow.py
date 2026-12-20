@@ -187,3 +187,79 @@ def test_transcription(c, monkeypatch):
     monkeypatch.setattr(httpx.AsyncClient, "post", post)
     assert c.post(path, **args).json() == {"text": "चार लोग"}
     assert c.post(path, content=b"bad").status_code == 415
+
+
+def test_order(c):
+    k = key()
+    d = submit(c, k, preferred="251", backups=["250", "236"]).json()
+    assert d["history"][0]["shelter_id"] == "251"
+    assert [x["id"] for x in d["upcoming"]] == ["250", "236"]
+    assert submit(c, key(), preferred="251", backups=["251"]).status_code == 409
+    assert submit(c, key(), backups=["999999"]).status_code == 409
+
+
+def test_agent_plans_and_hands_off(c, monkeypatch):
+    """Exercise the actual Strands tool loop with deterministic transport."""
+    from openai.resources.chat.completions import AsyncCompletions
+    from openai.types.chat import ChatCompletion
+    import json
+
+    for name, value in dict(
+        AGENT_PROVIDER="groq",
+        GROQ_API_KEY="fixture",
+        MODEL_ID="fixture",
+        AGENT_INTAKE_ENABLED="1",
+    ).items():
+        monkeypatch.setenv(name, value)
+    calls = []
+
+    async def mock(self, **kw):
+        calls.append(kw)
+        msg = {"role": "assistant", "content": "OK"}
+        step = len(calls)
+        if step < 3:
+            name, args = [
+                (
+                    "plan_shelter",
+                    dict(area="KG", group="family", people=4, step_free=False),
+                ),
+                ("arrange_visits", dict(order=["161", "23", "629"])),
+            ][step - 1]
+            msg["tool_calls"] = [
+                dict(
+                    id="step" + str(step),
+                    type="function",
+                    function=dict(name=name, arguments=json.dumps(args)),
+                )
+            ]
+        return ChatCompletion(
+            id="guide",
+            created=1,
+            model="fixture",
+            object="chat.completion",
+            choices=[
+                dict(
+                    index=0,
+                    message=msg,
+                    finish_reason="tool_calls" if step < 3 else "stop",
+                )
+            ],
+            usage=dict(prompt_tokens=10, completion_tokens=10, total_tokens=20),
+        )
+
+    monkeypatch.setattr(AsyncCompletions, "create", mock)
+    p = c.post(
+        "/api/guide",
+        json={"text": "Family of 4, Kashmere Gate, stairs OK. Try 161 first."},
+    ).json()
+    assert p["mode"] == "groq" and p["arranged"] and len(calls) == 3
+    assert [r["id"] for r in p["choices"]] == ["161", "23", "629"]
+    assert not inbox(c, "all")["offers"]
+    k = key()
+    payload = dict(**p["memory"], preferred="161", backups=["23", "629"])
+    assert submit(c, k, **payload, consent=False).status_code == 422
+    assert submit(c, k, **payload).status_code == 201
+    first = inbox(c, "all")["offers"][0]
+    assert first["shelter_id"] == "161"
+    act(c, "all", first, "decline")
+    assert inbox(c, "all")["offers"][0]["shelter_id"] == "23"

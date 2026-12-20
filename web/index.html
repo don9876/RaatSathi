@@ -1,97 +1,151 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>RaatSaathi • Delhi</title>
-  <link rel="stylesheet" href="/static/style.css" />
-  <header>
-    <b><span>☾</span> RaatSaathi</b>
-    <nav>
-      <a id="home" href="/directory">Directory</a
-      ><a href="/desk" target="_blank" rel="noopener">Caretaker</a>
-    </nav>
-  </header>
-  <main>
-    <section>
-      <small>DELHI &nbsp; / &nbsp; WINTER SUPPORT</small>
-      <h1 id="heading">Find shelter</h1>
-      <p id="scope">Requests stay in this app. No beds are reserved.</p>
-      <p class="help">Delhi shelter helpline · <b>14461</b></p>
-    </section>
-    <article>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RaatSaathi · Delhi</title>
+    <link rel="stylesheet" href="/static/leaflet.css" />
+    <link rel="stylesheet" href="/static/style.css" />
+    <script src="/static/leaflet.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a class="logo" href="/"
+          ><svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+            <rect width="40" height="40" rx="13" fill="#086459" />
+            <path
+              d="M7 21L20 10L33 21M12 19V30H28V19"
+              stroke="#fff"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path d="M21 17A5 5 0 1 0 25 24Q19 24 21 17" fill="#ffd48c" /></svg
+          >RaatSaathi</a
+        >
+        <div id="nav"></div>
+        <button id="lang"></button>
+      </nav>
+    </header>
+    <main>
+      <p id="loading">RaatSaathi …</p>
       <div id="error" role="alert"></div>
-      <form id="request">
-        <h2>Who needs shelter?</h2>
-        <details>
-          <summary>Speak or type your request</summary>
-          <div id="voice" hidden>
-            <div class="row">
-              <select id="language" aria-label="Speech language">
-                <option value="hi-IN">हिन्दी</option>
-                <option value="en-IN">English (India)</option>
-              </select>
-              <button type="button" id="mic" class="secondary">Speak</button>
-            </div>
-            <p>Your browser may send audio to its speech service. Leave out personal details.</p>
+      <div id="app" hidden>
+        <div class="heading">
+          <div>
+            <div class="kicker" id="kicker"></div>
+            <h1 id="title"></h1>
           </div>
-          <p id="speech" role="status"></p>
-          <p id="privacy" hidden></p>
-          <input
-            id="phrase"
-            maxlength="400"
-            aria-label="Describe the group"
-            placeholder="Anand Vihar, teen log, family"
-          /><button class="secondary" type="button" id="hint">
-            Suggest details
-          </button>
-          <p id="feedback" role="status"></p>
-        </details>
-        <label
-          >Nearest landmark<select name="area">
-            <option value="SKK">Sarai Kale Khan</option>
-            <option value="AV">Anand Vihar</option>
-          </select></label
-        >
-        <div class="row">
-          <label
-            >Group<select name="group">
-              <option value="family">Family</option>
-              <option value="individual">Individual</option>
-            </select></label
-          >
-          <label
-            >People<input
-              name="people"
-              type="number"
-              required
-              min="1"
-              max="8"
-              value="4"
-          /></label>
+          <span id="scope"></span>
         </div>
-        <label class="check"
-          ><input type="checkbox" name="step" />Step-free entrance needed</label
-        >
-        <div id="matches" class="matches" aria-live="polite"></div>
-        <label class="check"
-          ><input type="checkbox" required name="consent" />Everyone agrees to
-          this request</label
-        >
-        <button type="submit">Send request →</button>
-      </form>
-      <form id="login" hidden>
-        <h2>Open your desk</h2>
-        <label
-          >Private desk key<input
-            name="key"
-            type="password"
-            required
-            autocomplete="off"
-            placeholder="Enter desk key" /></label
-        ><button>Open inbox →</button>
-      </form>
-      <div id="panel" aria-live="polite" hidden></div>
-    </article>
-  </main>
-  <script src="/static/site.js" type="module"></script>
+        <div class="layout">
+          <aside>
+            <form id="search">
+              <details id="assistant">
+                <summary id="assistantTitle"></summary>
+                <div id="chat"></div>
+                <p id="privacy"></p>
+                <div id="voice" hidden>
+                  <div class="row">
+                    <select id="language" aria-label="Voice language">
+                      <option value="hi-IN">हिन्दी</option>
+                      <option value="en-IN">English (India)</option></select
+                    ><button id="mic" type="button"></button>
+                  </div>
+                  <p></p>
+                </div>
+                <p id="speech" role="status"></p>
+                <div class="row">
+                  <input
+                    id="phrase"
+                    maxlength="400"
+                    autocomplete="off"
+                  /><button type="button" id="hint">↑</button>
+                </div>
+                <p id="feedback" role="status"></p>
+                <div class="row">
+                  <button type="button" id="listen"></button
+                  ><button type="button" id="clear"></button>
+                </div>
+              </details>
+              <section class="panel">
+                <label for="area" id="areaTitle"></label
+                ><select id="area"></select>
+                <div class="row">
+                  <button id="pin" type="button" class="link"></button
+                  ><span id="pinNote"></span>
+                </div>
+                <details class="locate">
+                  <summary id="locate"></summary>
+                  <input type="search" id="lookup" />
+                  <div id="suggest"></div>
+                </details>
+                <fieldset>
+                  <legend id="typeTitle"></legend>
+                  <div class="switch">
+                    <button type="button" id="family"></button
+                    ><button type="button" id="individual"></button>
+                  </div>
+                </fieldset>
+                <div class="row count">
+                  <b id="number"></b>
+                  <div class="row">
+                    <button type="button" id="minus" aria-label="Decrease">
+                      −</button
+                    ><strong id="people">4</strong
+                    ><button type="button" id="plus" aria-label="Increase">
+                      +
+                    </button>
+                  </div>
+                </div>
+                <label class="check"
+                  ><input id="step" type="checkbox" /><span id="stepText"></span
+                ></label>
+                <div id="selection"></div>
+                <label class="check"
+                  ><input id="consent" type="checkbox" required /><span
+                    id="consentText"
+                  ></span
+                ></label>
+                <button class="primary" type="submit" id="submit"></button>
+                <p id="rule"></p>
+              </section>
+            </form>
+            <section id="status" class="panel" hidden></section>
+          </aside>
+          <div class="content">
+            <section id="stats" hidden></section>
+            <div class="mapbox">
+              <div id="map"></div>
+              <button id="fit"></button><span id="mapnote"></span>
+            </div>
+            <div class="toolbar">
+              <h2 id="resultTitle"></h2>
+              <input id="filter" type="search" />
+            </div>
+            <div id="directorySearch" hidden>
+              <button type="button" id="natural"></button
+              ><span id="queryStatus" role="status"></span>
+            </div>
+            <div id="legend"></div>
+            <div id="cards"></div>
+            <button id="more"></button>
+          </div>
+        </div>
+      </div>
+      <div id="desk" hidden></div>
+      <footer>
+        <span>RaatSaathi · Delhi</span
+        ><a
+          href="https://delhishelterboard.in/occupancy-report/"
+          target="_blank"
+          rel="noopener"
+          >DUSIB ↗</a
+        ><a href="tel:14461" id="help"></a>
+      </footer>
+    </main>
+    <dialog id="modal"></dialog>
+    <script type="module" src="/static/site.js"></script>
+  </body>
 </html>

@@ -132,3 +132,13 @@ Added web/voice.js to the requester only. The browser writes recognized text int
 ## Immediate speech failure
 
 The previous browser error handler grouped network and capture failures with silence. Split these errors and added Groq recording through /api/transcribe. The original device error remains unknown. 18 API tests passed. Chromium recorded synthetic audio and submitted a nonempty clip to a mocked endpoint. Separate server test mocked the upstream Groq response. Physical mic and live Groq remain unverified. README records the orchestration boundary.
+
+## Delhi Compass branch
+
+Started from b0e8781 in a separate worktree. Earlier entries describe the original implementation and are superseded by README.md for this branch. No original database, API keys or user GPS used.
+
+- Retrieved DUSIB NS detail pages. Parsed coordinates only. 383 records, 183 with usable coordinates, 173 distinct pairs, 200 without pins. Combined the catalog and operating inventory by NS code. Fresh delhi.db schema.
+- Changed the credential model to support an all-desk local operator and optional desk-specific keys. Kept atomic capacity checks, rejections, expiry, cancellation, session restore and idempotent submission.
+- Added Strands plan_shelter and arrange_visits. Exercised both in order with mocked Groq chat transport, including consent refusal, acceptance of a reviewed plan and fallback after rejection.
+- Browser review caught key-required map tiles. Replaced provider with standard OpenStreetMap and visually verified Delhi streets. NS 23 walking preview from Kashmere Gate returned 712.7 metres, about ten minutes. Straight-line distance was 0.29 km.
+- 21 pytest tests passed. Chromium checked mobile and desktop widths, Hindi, the three-turn intake, map selection, directory, two roles, decline, skip, reload, acceptance and cancellation. Repeated with blocked tiles. Audio used a synthetic Chromium microphone and a stub transcription endpoint. Real Groq credentials, live Bedrock, real microphone accuracy and device-specific speech synthesis remain unverified.

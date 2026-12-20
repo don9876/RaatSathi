@@ -659,6 +659,14 @@
             ],
             "title": "Preferred"
           },
+          "backups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Backups"
+          },
           "people": {
             "type": "integer",
             "maximum": 8.0,

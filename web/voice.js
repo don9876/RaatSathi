@@ -2,6 +2,7 @@ export function setupVoice(form, groq) {
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   const status = document.getElementById("speech");
   const summary = form.querySelector("summary");
+  const hindi = document.documentElement.lang === "hi";
   const format =
     groq &&
     navigator.mediaDevices?.getUserMedia &&
@@ -9,13 +10,18 @@ export function setupVoice(form, groq) {
     ["audio/webm", "audio/mp4", "audio/ogg"].find((type) =>
       MediaRecorder.isTypeSupported(type),
     );
-  if (format)
+  if (hindi)
     document.querySelector("#voice p").textContent =
-      "Groq transcribes up to 30 seconds of audio. Close this section to discard before upload.";
+      "ब्राउज़र ऑडियो को अपनी वॉइस सेवा पर भेज सकता है। निजी जानकारी न दें।";
+  if (format)
+    document.querySelector("#voice p").textContent = hindi
+      ? "Groq को अधिकतम 30 सेकंड की आवाज़ भेजी जाएगी। रिकॉर्डिंग रद्द करने के लिए यह भाग बंद करें।"
+      : "Groq transcribes up to 30 seconds of audio. Close this section to discard before upload.";
   if ((!format && !Speech) || !window.isSecureContext) {
-    summary.textContent = "Type your request";
-    status.textContent =
-      "Voice unavailable here. Try Chrome on HTTPS or localhost.";
+    document.getElementById("voice").hidden = true;
+    status.textContent = hindi
+      ? "आवाज़ उपलब्ध नहीं। HTTPS या localhost पर Chrome आज़माएँ।"
+      : "Voice unavailable here. Try Chrome on HTTPS or localhost.";
     return;
   }
   const { mic, phrase, language, hint } = form.elements;
@@ -24,7 +30,7 @@ export function setupVoice(form, groq) {
   function finish(message = "") {
     const session = active;
     active = null;
-    mic.textContent = "Speak";
+    mic.textContent = hindi ? "बोलें" : "Speak";
     language.disabled = phrase.readOnly = submit.disabled = false;
     if (session) hint.disabled = false;
     status.textContent = message;
@@ -32,11 +38,17 @@ export function setupVoice(form, groq) {
   }
   document.getElementById("voice").hidden = false;
   function applyText(text) {
-    if (!text) return finish("No speech detected.");
-    if (text.length > phrase.maxLength) return finish("Try a shorter request.");
+    if (!text)
+      return finish(hindi ? "आवाज़ सुनाई नहीं दी।" : "No speech detected.");
+    if (text.length > phrase.maxLength)
+      return finish(hindi ? "छोटा संदेश बोलें।" : "Try a shorter request.");
     phrase.value = text;
     form.elements.consent.checked = false;
-    finish("Check the text, then tap Suggest details.");
+    finish(
+      hindi
+        ? "लिखा हुआ जाँचकर जवाब भेजें।"
+        : "Check the text, then send your reply.",
+    );
   }
   async function record() {
     let stream, recorder, timer;
@@ -50,7 +62,9 @@ export function setupVoice(form, groq) {
       },
     };
     active = session;
-    status.textContent = "Waiting for microphone access…";
+    status.textContent = hindi
+      ? "माइक की अनुमति की प्रतीक्षा…"
+      : "Waiting for microphone access…";
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (active !== session) return release();
@@ -59,15 +73,19 @@ export function setupVoice(form, groq) {
       recorder.ondataavailable = (e) => chunks.push(e.data);
       recorder.onerror = () => {
         if (active === session)
-          finish("Recording failed. Check your microphone.");
+          finish(
+            hindi
+              ? "रिकॉर्डिंग विफल। माइक जाँचें।"
+              : "Recording failed. Check your microphone.",
+          );
       };
       recorder.onstop = async () => {
         release();
         if (active !== session) return;
         clearTimeout(timer);
         session.stop = null;
-        mic.textContent = "Cancel";
-        status.textContent = "Transcribing…";
+        mic.textContent = hindi ? "रद्द करें" : "Cancel";
+        status.textContent = hindi ? "आवाज़ से लिख रहे हैं…" : "Transcribing…";
         timer = setTimeout(
           () => finish("Transcription timed out. Try again."),
           25000,
@@ -97,13 +115,17 @@ export function setupVoice(form, groq) {
         if (recorder.state === "recording") recorder.stop();
       };
       timer = setTimeout(session.stop, 30000);
-      mic.textContent = "Stop";
-      status.textContent = "Recording… Tap Stop when finished.";
+      mic.textContent = hindi ? "रोकें" : "Stop";
+      status.textContent = hindi
+        ? "रिकॉर्ड हो रहा है। पूरा होने पर रोकें।"
+        : "Recording… Tap Stop when finished.";
     } catch (error) {
       if (active === session)
         finish(
           error.name === "NotAllowedError"
-            ? "Allow microphone access in your browser settings."
+            ? hindi
+              ? "ब्राउज़र में माइक की अनुमति दें।"
+              : "Allow microphone access in your browser settings."
             : "Cannot open microphone. Check your input device.",
         );
     }
@@ -119,7 +141,7 @@ export function setupVoice(form, groq) {
       submit.disabled =
       hint.disabled =
         true;
-    mic.textContent = "Cancel";
+    mic.textContent = hindi ? "रद्द करें" : "Cancel";
     if (format) return record();
     try {
       const session = new Speech();
@@ -142,18 +164,24 @@ export function setupVoice(form, groq) {
           return finish("No speech detected. Try again.");
         finish(
           error === "not-allowed" || error === "service-not-allowed"
-            ? "Microphone permission unavailable. Type below or allow access."
+            ? hindi
+              ? "माइक की अनुमति दें या नीचे लिखें।"
+              : "Microphone permission unavailable. Type below or allow access."
             : "Speech recognition failed (" + error + ").",
         );
       };
       session.onend = () => {
         if (session === active) finish(retry);
       };
-      status.textContent = "Listening…";
+      status.textContent = hindi ? "सुन रहे हैं…" : "Listening…";
       session.start();
     } catch {
       hint.disabled = false;
-      finish("Voice unavailable. Type your request below.");
+      finish(
+        hindi
+          ? "आवाज़ उपलब्ध नहीं। नीचे लिखें।"
+          : "Voice unavailable. Type your request below.",
+      );
     }
   };
   summary.parentElement.addEventListener("toggle", () => {

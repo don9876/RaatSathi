@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS requests (
   id TEXT PRIMARY KEY NOT NULL,
   key_hash TEXT NOT NULL UNIQUE,
   area TEXT NOT NULL,
+  backups TEXT NOT NULL,
   preferred TEXT REFERENCES shelters(id),
   people INTEGER NOT NULL CHECK (typeof(people)='integer' AND people BETWEEN 1 AND 8),
   group_type TEXT NOT NULL CHECK (group_type IN ('family','individual')),

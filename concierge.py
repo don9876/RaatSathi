@@ -79,15 +79,33 @@ async def hosted(previous, text, provider):
         ).model_dump(exclude_none=True)
         result.update(plan(previous | changes))
         return dict(
-            next_question=result["ask"], candidates=[r["id"] for r in result["choices"]]
+            next_question=result["ask"],
+            candidates=[
+                {k: r[k] for k in ("id", "available", "km", "label")}
+                for r in result["choices"]
+            ],
         )
+
+    @tool
+    def arrange_visits(order: list[str]) -> dict:
+        """Set the outreach order using all candidate IDs exactly once. Prefer proximity unless the user requests more spare places or a specific shelter."""
+        candidates = {r["id"]: r for r in result.get("choices", [])}
+        if (
+            not candidates
+            or len(order) != len(candidates)
+            or set(order) != set(candidates)
+        ):
+            return {"error": "Use the returned shortlist only"}
+        result["choices"] = [candidates[i] for i in order]
+        result["arranged"] = True
+        return {"review": order}
 
     model = await asyncio.to_thread(assistant.build_model, provider)
     agent = Agent(
         model=model,
-        tools=[plan_shelter],
+        tools=[plan_shelter, arrange_visits],
         callback_handler=None,
-        system_prompt="Use plan_shelter once to handle this Hindi, English or Hinglish turn. Only include explicit new fields. Resolve yes/no against question. Never invent consent, location, count, or access needs. group is family or individual. step_free means requiring accessible entrance. Never submit. Finish with OK. Supported area codes: "
+        system_prompt="Use plan_shelter once to handle this Hindi, English or Hinglish turn. Only include explicit new fields. Resolve yes/no against question. Never invent consent, location, count, or access needs. group is family or individual. step_free means requiring accessible entrance. When candidates exist, call arrange_visits once with the IDs in your recommended order for user review. Never submit. Finish with OK. Supported area codes: "
         + json.dumps({a["code"]: a["label"] for a in geography.AREAS}),
     )
     state = {k: v for k, v in previous.items() if k != "area" or v in geography.CENTRES}

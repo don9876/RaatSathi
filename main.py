@@ -76,6 +76,7 @@ class Need(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     area: str
     preferred: str | None = None
+    backups: list[str] = Field(default_factory=list, max_length=2)
 
     @field_validator("area")
     @classmethod
@@ -196,23 +197,31 @@ def create(n: Need, response: Response, k=Depends(key)):
     if not n.consent or (n.group == "individual" and n.people != 1):
         raise HTTPException(422, "Check group size and consent")
     with e.transaction() as db:
-        args = (n.area, n.preferred, n.people, n.group, n.step_free)
+        args = (
+            n.area,
+            ",".join(n.backups),
+            n.preferred,
+            n.people,
+            n.group,
+            n.step_free,
+        )
         prev = db.execute(
-            "select area,preferred,people,group_type,step_free from requests where key_hash=?",
+            "select area,backups,preferred,people,group_type,step_free from requests where key_hash=?",
             (k,),
         ).fetchone()
         if prev:
             if tuple(prev) != args:
                 raise HTTPException(409, "Key already used")
         else:
-            if n.preferred and not any(
-                r["id"] == n.preferred
-                for r in e.matches(db, n.area, n.people, n.group, n.step_free)
-            ):
-                raise HTTPException(409, "Choose an available shelter")
+            ids = ([n.preferred] if n.preferred else []) + n.backups
+            eligible = {
+                r["id"] for r in e.matches(db, n.area, n.people, n.group, n.step_free)
+            }
+            if len(ids) != len(set(ids)) or not set(ids) <= eligible:
+                raise HTTPException(409, "Options changed. Review available shelters.")
             rid = secrets.token_hex(12)
             db.execute(
-                "insert into requests values(?,?,?,?,?,?,?,?,'waiting',?)",
+                "insert into requests values(?,?,?,?,?,?,?,?,?,'waiting',?)",
                 (rid, k, *args, e.now(), e.now()),
             )
             e.advance(db, rid)
