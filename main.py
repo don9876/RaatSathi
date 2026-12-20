@@ -197,3 +197,14 @@ def act(oid: str, d: Decision, s=Depends(desk)):
     if outcome == "closed":
         raise HTTPException(409, "Offer closed")
     return dict(offer_id=oid, outcome=outcome, available=remaining)
+
+
+class TextDraft(BaseModel):
+    text: str = Field(min_length=1, max_length=400)
+
+
+@app.post("/api/draft")
+def draft(body: TextDraft):
+    from intake import hints
+
+    return {"fields": hints(body.text), "mode": "offline keywords"}

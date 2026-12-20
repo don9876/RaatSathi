@@ -16,12 +16,13 @@
 <div id="error" role="alert"></div>
 <form id="request">
 <h2>Who needs shelter?</h2>
+<details><summary>Fill from Hindi or English text</summary><p>Offline keyword helper · Check every field.</p><input id="phrase" maxlength="400" aria-label="Describe the group" placeholder="Anand Vihar, teen log, family"><button class="secondary" type="button" id="hint">Suggest details</button><p id="feedback" role="status"></p></details>
 <label>Nearest landmark<select name="area"><option value="SKK">Sarai Kale Khan</option><option value="AV">Anand Vihar</option></select></label>
 <div class="row"><label>Group<select name="group"><option value="family">Family</option><option value="individual">Individual</option></select></label>
 <label>People<input name="people" type="number" required min="1" max="8" value="4"></label></div>
 <label class="check"><input type="checkbox" name="step">Step-free entrance needed</label>
 <label class="check"><input type="checkbox" required name="consent">Everyone agrees to this request</label>
-<button>Send request →</button>
+<button type="submit">Send request →</button>
 </form>
 <form id="login" hidden><h2>Open your desk</h2><label>Private desk key<input name="key" type="password" required autocomplete="off" placeholder="From the local launcher"></label><button>Open inbox →</button></form>
 <div id="panel" aria-live="polite" hidden></div>

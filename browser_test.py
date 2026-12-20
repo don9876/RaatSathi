@@ -27,7 +27,7 @@ def check():
 
         a, b = desk("A"), desk("B")
         user.check("[name=consent]")
-        user.click("#request button")
+        user.click("#request button[type=submit]")
         expect(user.locator("#panel")).to_contain_text("Park Desk")
         a.get_by_text("Decline", exact=True).click(timeout=6000)
         user.reload()

@@ -93,3 +93,14 @@ def test_inputs(c):
     assert submit(c, key(), people=5).json()["state"] == "exhausted"
     for bad in [dict(people=0), dict(consent=False), dict(group="individual")]:
         assert submit(c, key(), **bad).status_code == 422
+
+
+def test_draft(c):
+    for text in ["Sarai Kale Khan mein chaar log hain, family", "सराय काले खां परिवार ४"]:
+        assert c.post("/api/draft", json={"text": text}).json()["fields"] == dict(
+            area="SKK", people=4, group="family"
+        )
+    assert (
+        c.post("/api/draft", json={"text": "AV or SKK 3 or 4"}).json()["fields"] == {}
+    )
+    assert inbox(c, "A")["offers"] == []

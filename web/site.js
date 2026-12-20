@@ -99,3 +99,22 @@ form.onsubmit=e=>{
 }
 form.hidden=!!sessionStorage[slot]
 if(form.hidden)refresh()
+$('hint').onclick=async()=>{
+ const text=$('phrase').value.trim()
+ if(!text)return
+ const msg=$('feedback')
+ try{
+  const r=await fetch('/api/draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})})
+  if(!r.ok)throw Error()
+  const {fields}=await r.json()
+  const f=form.elements
+  f.consent.checked=false
+  f.area.value=fields.area||''
+  f.group.value=fields.group||''
+  f.area.required=f.group.required=true
+  f.people.disabled=false
+  f.people.value=fields.people||''
+  if(fields.group==='individual'&&(!fields.people||fields.people===1))f.group.onchange()
+  msg.textContent='Check the suggestions, fill any blanks and confirm access needs.'
+ }catch{msg.textContent='Helper unavailable. Fill in the form below.'}
+}
