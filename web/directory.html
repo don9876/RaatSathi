@@ -10,7 +10,8 @@
       padding-block: 5vh;
     }
     article {
-      width: min(100%, 510px); overflow-wrap: anywhere;
+      width: min(100%, 510px);
+      overflow-wrap: anywhere;
     }
     aside {
       margin: 0;
@@ -52,6 +53,23 @@
       >
     </section>
     <article>
+      <p id="mode">Manual search · Works offline</p>
+      <form id="ask" hidden>
+        <label
+          >Describe your search<input
+            id="question"
+            required
+            maxlength="400"
+            placeholder="Sarai Kale Khan mein family ke liye"
+        /></label>
+        <p>
+          Send only a locality and group needs. Leave out names, contacts and
+          exact addresses.
+        </p>
+        <button id="submit">Search with Strands</button>
+      </form>
+      <p id="note" role="status"></p>
+
       <label
         >Locality, name or NS code<input
           id="search"
@@ -77,11 +95,67 @@
     async function start() {
       const { dates, records } = await (await fetch("/api/directory")).json();
       let limit = 10;
+      let assisted = null;
+      fetch("/api/options")
+        .then((r) => r.json())
+        .then((o) => {
+          if (o.agent_enabled) {
+            el("mode").textContent =
+              "Optional hosted search · Sends your question to " + o.provider;
+            el("ask").hidden = false;
+          }
+        })
+        .catch(() => {});
+      el("ask").onsubmit = async (event) => {
+        event.preventDefault();
+        el("submit").disabled = true;
+        el("note").textContent = "Checking the directory…";
+        assisted = null;
+        show();
+        try {
+          const r = await fetch("/api/assistant", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: el("question").value }),
+            signal: AbortSignal.timeout(28000),
+          });
+          if (!r.ok) throw Error();
+          const result = await r.json();
+          if (result.status === "clarify") {
+            el("note").textContent =
+              "Include a locality or shelter code and try again.";
+            return;
+          }
+          if (result.dates.join() !== dates.join()) throw Error();
+          assisted = new Set(result.records.map((row) => row.code));
+          el("search").value = "";
+          el("family").checked = result.family;
+          limit = 10;
+          el("note").textContent =
+            "Searched " +
+            result.location +
+            " · Minimum listed capacity " +
+            result.people +
+            " · " +
+            (result.family ? "Family label" : "All labels") +
+            ". Check these filters. Edit the manual search to reset.";
+          show();
+        } catch {
+          el("note").textContent =
+            "Hosted search unavailable. Use the manual filters below.";
+        } finally {
+          el("submit").disabled = false;
+        }
+      };
+
       function show() {
         const q = el("search").value.trim().toLowerCase();
         const rows = records.filter(
           (r) =>
-            (/^[0-9]+$/.test(q) ? Number(q) === r.code : r.name.toLowerCase().includes(q)) &&
+            (!assisted || assisted.has(r.code)) &&
+            (/^[0-9]+$/.test(q)
+              ? Number(q) === r.code
+              : r.name.toLowerCase().includes(q)) &&
             (!el("family").checked || /famil(y|ies)/i.test(r.name)),
         );
         el("count").textContent =
@@ -129,6 +203,8 @@
       };
       for (const id of ["search", "family"])
         el(id).oninput = () => {
+          assisted = null;
+          el("note").textContent = "";
           limit = 10;
           show();
         };

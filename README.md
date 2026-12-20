@@ -25,7 +25,7 @@ On Windows use `py -3.12 -m venv .venv` and `.venv\Scripts\activate` before the 
 
 ![Mobile confirmation after a decline](demo-screen.png)
 
-Stock persists in demo.db across restarts. Stop with Ctrl+C, then use a new file for a clean run, for example `DB_PATH=take2.db python run.py` on Linux or macOS. PORT changes the local port. DESK_KEY_A, DESK_KEY_B and DESK_KEY_C optionally override generated tokens with distinct secrets of at least eight characters. Settings come from process environment variables. Keep them out of Git.
+Stock persists in demo.db across restarts. Stop with Ctrl+C, then use a new file for a clean run, for example `DB_PATH=take2.db python run.py` on Linux or macOS. PORT changes the local port. DESK_KEY_A, DESK_KEY_B and DESK_KEY_C optionally override generated tokens with distinct secrets of at least eight characters. run.py reads .env with existing environment variables taking precedence. Keep them out of Git.
 
 ## Implementation map
 
@@ -70,7 +70,7 @@ See [TRACE.md](TRACE.md) for test evidence and reproduction. The original concep
 
 Next steps in priority order
 
-1. Add optional Strands intake with validated tool outputs and questions for ambiguous fields. Keep direct form access and the existing Cedar policy. No LLM, voice, automated phone calls or authenticated AWS services are implemented.
+1. Add optional Strands intake with validated tool outputs and questions for ambiguous fields. Keep direct form access and the existing Cedar policy. Hosted search is separate from the offline request form. Voice and automated calls remain deferred.
 2. Before a pilot, involve actual operators. Establish live capacity updates, arrivals, releases, withdrawal after confirmation and escalation. Add authenticated staff, secure transport, retention controls, rate limits, accessibility review and a privacy assessment. No real-time government inventory is assumed.
 3. For larger deployments replace the one-worker timer and SQLite with durable scheduled work and transactional storage. Validate concurrency again.
 
@@ -82,4 +82,21 @@ Open [the directory](http://127.0.0.1:8000/directory) or follow the link from th
 
 GET /api/directory serves directory.json. Source: [DUSIB occupancy report](https://delhishelterboard.in/occupancy-report/), retrieved 20 December 2026. Snapshot covers 13–19 December 2026. The records include code, location label, listed capacity and reported nightly occupancy. Unknown values remain null. No staff contacts or real reservations. Reported counts cannot guarantee current space. The demo desks remain separate.
 
-Run `python directory.py` manually with network access to replace the snapshot from one public report. It validates date structure, field counts and unique IDs before replacing the file. Check updated dates, row count and nightly sums against the source before sharing any refresh. HTML changes may require editing parse(). No automatic crawling. Precise locations, map search and hosted model calls are deferred. Sample detail pages 254 and 255 lacked coordinates.
+Run `python directory.py` manually with network access to replace the snapshot from one public report. It validates date structure, field counts and unique IDs before replacing the file. Check updated dates, row count and nightly sums against the source before sharing any refresh. HTML changes may require editing parse(). No automatic crawling. Precise locations and map search are deferred. Sample detail pages 254 and 255 lacked coordinates.
+
+## Optional hosted directory agent
+
+By default manual search and Cedar work with no credentials. No local model is needed. Run the updated requirements install above. Copy .env.example to .env in this folder, pick **one** configuration and restart python run.py. Keep the ignored .env private. Never put keys in the UI or a recording.
+
+| Setting | Amazon Bedrock | Groq |
+|---|---|---|
+| AGENT_PROVIDER | bedrock | groq |
+| MODEL_ID | Tool-capable Converse model or inference profile enabled in your region | Active Groq model ID supporting function calling |
+| AWS_REGION | Required, e.g. us-east-1 | Leave blank |
+| Credentials | Use your normal boto3 credential chain, such as AWS_PROFILE with a signed-in AWS CLI profile. Allow bedrock:InvokeModel for the selected model. | Set GROQ_API_KEY in .env |
+
+Open /directory. Verify the provider notice. Submit "Sarai Kale Khan mein chaar logon ki family ke liye shelter". Check the filters, dated results and terminal tool count. Expected examples on this snapshot are NS 254 and 255. Verify the UI never claims a reservation. Provider calls may incur charges. Return AGENT_PROVIDER to off and restart to disable. A configured provider flag is not a credentials check.
+
+POST /api/assistant accepts {"text":"NS 254"} up to 400 characters. assistant.py creates a fresh Strands agent per call. It uses nonstreaming Bedrock or the OpenAI-compatible Groq endpoint. Only search_directory is exposed. The provider receives the question and tool metadata including matching codes and count. Use synthetic inputs only. The server returns the last tool query, dates and local records, never model-generated prose. The family filter checks name text. Group size filters total capacity only. Missing tool use yields clarify. Disabled or failed requests return 503. After 25 seconds the API times out and manual filters remain usable. Never exposes a booking tool. No automatic transfer to a second provider.
+
+The hosted adapters have been exercised with simulated transport responses. Actual model access, multilingual tool selection, cost and latency still require a live smoke test. Test before recording.

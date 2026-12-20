@@ -73,3 +73,40 @@ Automatic expiry OK
 Parsed the saved public DUSIB report and checked all 383 unique records against the published totals. Nightly sums for 13–19 December 2026 were 6194, 6494, 6746, 6961, 6933, 6169 and 4285. NS 254 and 255 reported 47 and 83 respectively on the final night. No map coordinates in either sample detail page. The parser projects only public listing fields.
 API tests passed (7 including the new invalid-import and isolation check). Mobile Chromium initially found horizontal overflow at 390px on the directory. Capped the article at its container width.
 Numeric queries initially matched numbers in unrelated addresses. Switched digits-only queries to exact NS code matching. Final Chromium run passed directory lookup, seven history rows, empty results, form helper, decline, acceptance and expiry.
+
+## Hosted search increment · 20 December 2026
+
+1. Connected Strands to the snapshot through a read-only tool. Tested disabled mode, failure redaction and two Bedrock Converse calls with botocore transport stubbed. The first requested a real tool lookup, the second emitted a fake booking claim that was discarded.
+2. Added Groq through the OpenAI-compatible adapter. Mocked AsyncCompletions.create and verified the configured host and NS 254 result. No live provider calls or real secrets.
+3. Chromium checked the default hidden agent, intercepted the hosted response to check filtering and manual reset, then ran the existing three-tab demo. The provider tests and browser fixture are separate. Live account verification is pending.
+
+```text
+...........                                                              [100%]
+11 passed in 2.96s
+INFO:     Started server process [7300]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8177 (Press CTRL+C to quit)
+INFO:     Cedar Decide A -> A allowed=True
+INFO:     offer f592b3 desk A declined
+INFO:     Cedar Decide B -> B allowed=True
+INFO:     offer 58688c desk B accepted
+INFO:     offer 5f033a desk A expired
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [7300]
+Hosted search UI fixture + manual reset OK
+Directory lookup and history OK
+Space confirmed
+
+Sarai Kale Khan · family · 4 people
+
+Park Desk · declined
+4:18:11 pm IST
+East Desk · accepted
+4:18:11 pm IST
+New request
+Automatic expiry OK
+
+```

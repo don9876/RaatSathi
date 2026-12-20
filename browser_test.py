@@ -24,6 +24,40 @@ def check():
 
         user = page("")
         directory = page("directory")
+        expect(directory.locator("#ask")).to_be_hidden()
+        directory.wait_for_load_state("networkidle")
+        expect(directory.locator("#ask")).to_be_hidden()
+        directory.route(
+            "**/api/options",
+            lambda route: route.fulfill(
+                json={"agent_enabled": True, "provider": "fixture"}
+            ),
+        )
+
+        def simulate(route):
+            snapshot = directory.request.get(
+                "http://127.0.0.1:8177/api/directory"
+            ).json()
+            route.fulfill(
+                json=dict(
+                    status="searched",
+                    location="254",
+                    people=1,
+                    family=False,
+                    dates=snapshot["dates"],
+                    records=[r for r in snapshot["records"] if r["code"] == 254],
+                )
+            )
+
+        directory.route("**/api/assistant", simulate)
+        directory.reload()
+        directory.fill("#question", "NS 254")
+        directory.click("#submit")
+        expect(directory.locator("#note")).to_contain_text("Searched 254")
+        expect(directory.locator(".card")).to_have_count(1)
+        directory.fill("#search", "255")
+        expect(directory.locator(".card strong")).to_contain_text("NS 255")
+        print("Hosted search UI fixture + manual reset OK")
         directory.fill("#search", "254")
         expect(directory.locator(".card strong")).to_contain_text("Sarai Kale Khan")
         directory.click("summary")
@@ -73,6 +107,7 @@ if __name__ == "__main__":
         env = dict(
             os.environ,
             OFFER_TTL_SECONDS="12",
+            AGENT_PROVIDER="off",
             DB_PATH=t + "/t.db",
             PORT="8177",
             **{"DESK_KEY_" + s: "fixture-" + s for s in "ABC"},
